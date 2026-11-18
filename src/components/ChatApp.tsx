@@ -4,7 +4,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { fetchChatBot, type ChatBot } from '@/lib/api';
 import { LIST_COLUMNS } from '@/lib/catalog';
-import { checkCode, choose, exitForm, fieldVisible, formNodeOf, newSession, pickItem, sendCode, sessStart, submitForm, userText, type Msg, type Session } from '@/lib/engine';
+import { checkCode, choose, exitForm, fieldVisible, formNodeOf, newSession, pickItem, resetSession, sendCode, sessStart, submitForm, userText, type Msg, type Session } from '@/lib/engine';
 import { setBot } from '@/lib/store';
 import { BotFace, Icon } from './icons';
 
@@ -15,7 +15,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const dateChip = (d: Date) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} (${DOW[d.getDay()]})`;
 const clock = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 /** 인트로를 쓰는 봇은 인사 흐름을 돌리지 않고 빈 대화로 시작한다(인사는 인트로가 대신한다). */
-function blank(s: Session) { Object.assign(s, { msgs: [], vars: { sys_channel: '웹 채팅', sys_today: new Date().toISOString().slice(0, 10) }, wait: null, at: null, trace: [], ended: false }); }
+const blank = resetSession;
 
 export default function ChatApp({ botId }: { botId: string }) {
   const [data, setData] = useState<ChatBot | null>(null);
@@ -76,7 +76,7 @@ export default function ChatApp({ botId }: { botId: string }) {
           </section>
         )}
         {noStart && <p className="sysline">아직 공개된 시작 인사가 없어요. 궁금한 내용을 입력해 주세요.</p>}
-        {sess.msgs.map((m, i) => <MsgView key={i} s={sess} m={m} i={i} time={skin.showTime ? stamps[i] : ''} showReplies={i === lastWait && sess.wait?.type === 'choice'} act={act} />)}
+        {sess.msgs.map((m, i) => <MsgView key={i} s={sess} m={m} i={i} time={skin.showTime ? stamps[i] : ''} showReplies={i === lastWait && (sess.wait?.type === 'choice' || sess.wait?.type === 'confirm')} act={act} />)}
         {sess.ended && <p className="sysline">대화를 마쳤어요. 더 궁금한 점이 있으면 아래에 입력해 주세요.</p>}
       </div>
       <div className="dock">
