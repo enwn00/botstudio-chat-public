@@ -4,7 +4,7 @@
   --brand: #0A78C2; --header-bg: #BCD7E4; --header-fg: #2F4A5A; --sheet-bg: #FFFFFF;
   --bot-bg: #F1F3F5; --bot-fg: #16191D; --me-bg: #0A78C2; --me-fg: #FFFFFF;
   --radius: 12px; --fs: 15px;
-  --ink: #16191D; --sub: #68727D; --faint: #98A2AC; --line: #C9D0D7; --line-soft: #E4E8EC;
+  --ink: #16191D; --sub: #5F6973; --faint: #6B7580; --line: #C9D0D7; --line-soft: #E4E8EC;
   --ok: #177A45; --error: #C8372D; --error-bg: #FDECEA;
   --font: var(--font-noto), -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   color-scheme: light;
@@ -101,7 +101,7 @@ p { margin: 0; }
 .inputbar input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font-size: 15px; }
 .inputbar input::placeholder { color: var(--faint); }
 .menubtn { flex: none; width: 46px; height: 42px; border: 0; border-radius: 999px; background: none; display: grid; justify-items: center; align-content: center; color: var(--ink); }
-.menubtn span { font-size: 10px; line-height: 1; margin-top: -1px; color: var(--sub); }
+.menubtn span { font-size: 11.5px; line-height: 1; margin-top: -1px; color: var(--sub); }
 .send { flex: none; width: 42px; height: 42px; border: 0; border-radius: 50%; background: none; color: var(--faint); display: grid; place-items: center; }
 .inputbar:focus-within .send { color: var(--brand); }
 .menubtn:hover, .send:hover { background: #F1F3F5; }
