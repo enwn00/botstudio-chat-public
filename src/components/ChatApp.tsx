@@ -32,6 +32,8 @@ export default function ChatApp({ botId }: { botId: string }) {
   /** 고객이 보낸 말의 시각(보낸 차례대로) */
   const [stamps, setStamps] = useState<string[]>([]);
   const [draft, setDraft] = useState<Draft>({ key: '', values: {}, codes: {} });
+  /** 서버가 오류를 알려 준 뒤 고객이 다시 손댄 항목 — 그 항목의 지난 오류 문구는 다음에 낼 때까지 숨긴다 */
+  const [edited, setEdited] = useState<Record<string, boolean>>({});
   const [today] = useState(() => dateChip(new Date()));
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -60,6 +62,9 @@ export default function ChatApp({ botId }: { botId: string }) {
     try {
       const next = await sendInput(session.id, input);
       setSession({ id: session.id, view: next });
+      // 새로 받은 오류는 다시 보여 준다(폼을 냈으면 전부, 인증이면 그 항목만)
+      if (input.type === 'form') setEdited({});
+      else if (input.type === 'send_code' || input.type === 'check_code') setEdited((prev) => ({ ...prev, [input.field]: false }));
       // 폼을 내거나 고르면 고객의 말이 한 줄 더 생긴다 — 그 시각도 남긴다
       setStamps((prev) => { const mine = next.messages.filter((m) => m.type === 'user').length; return prev.length < mine ? [...prev, ...Array<string>(mine - prev.length).fill(clock())] : prev.slice(0, mine); });
     } catch (e) {
@@ -73,7 +78,7 @@ export default function ChatApp({ botId }: { botId: string }) {
   const restart = async () => {
     if (busy) return;
     setBusy(true); setNotice('');
-    try { const started = await startSession(botId); setSession({ id: started.sessionId, view: started }); setStamps([]); setDraft({ key: '', values: {}, codes: {} }); }
+    try { const started = await startSession(botId); setSession({ id: started.sessionId, view: started }); setStamps([]); setDraft({ key: '', values: {}, codes: {} }); setEdited({}); }
     catch (e) { setNotice(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); }
     setBusy(false);
   };
@@ -109,7 +114,7 @@ export default function ChatApp({ botId }: { botId: string }) {
         {view.messages.map((m) => {
           if (m.type === 'user') { mine++; return <div key={m.index} className="row me">{skin.showTime && stamps[mine] && <span className="time">{stamps[mine]}</span>}<div className="bubble">{m.text}</div></div>; }
           if (m.type === 'notice') return <p key={m.index} className="sysline">{m.text}</p>;
-          if (m.type === 'form') return <FormCard key={m.index} m={m} waiting={m === waitingForm} draft={active} setDraft={setDraft} busy={busy} send={send} />;
+          if (m.type === 'form') return <FormCard key={m.index} m={m} waiting={m === waitingForm} draft={active} setDraft={setDraft} edited={edited} markEdited={(key) => setEdited((prev) => (prev[key] ? prev : { ...prev, [key]: true }))} busy={busy} send={send} />;
           if (m.type === 'list') return <ListCard key={m.index} m={m} busy={busy} send={send} />;
           return (
             <div key={m.index} className="row bot">
@@ -148,10 +153,10 @@ function Shell({ title, style, onRestart, children }: { title: string; style?: R
   );
 }
 
-function FormCard({ m, waiting, draft, setDraft, busy, send }: { m: FormMessage; waiting: boolean; draft: Draft; setDraft: (d: Draft) => void; busy: boolean; send: (input: Input) => Promise<void> }) {
+function FormCard({ m, waiting, draft, setDraft, edited, markEdited, busy, send }: { m: FormMessage; waiting: boolean; draft: Draft; setDraft: (d: Draft) => void; edited: Record<string, boolean>; markEdited: (key: string) => void; busy: boolean; send: (input: Input) => Promise<void> }) {
   if (m.done || !waiting) return <div className="card done"><b>{m.title}</b><span><Icon name="check" size={16} />{m.abandoned ? '다른 문의로 넘어가 닫았어요' : m.done ? '입력을 마쳤어요' : '닫힌 입력이에요'}</span></div>;
   const values = draft.values;
-  const set = (key: string, v: string) => setDraft({ ...draft, values: { ...values, [key]: v } });
+  const set = (key: string, v: string) => { markEdited(key); setDraft({ ...draft, values: { ...values, [key]: v } }); };
   return (
     <div className="card form">
       <b className="ct">{m.title}</b>
@@ -172,7 +177,7 @@ function FormCard({ m, waiting, draft, setDraft, busy, send }: { m: FormMessage;
               </>
             )}
             {!['radio', 'select', 'phone_verify'].includes(f.type) && <input value={v} onChange={(e) => set(f.key, e.target.value)} inputMode={f.type === 'bizno' || f.type === 'number' ? 'numeric' : undefined} placeholder={f.type === 'bizno' ? '숫자 10자리' : undefined} aria-label={f.label} />}
-            {m.errors[f.key] && <p className="ferr" role="alert"><Icon name="alert" size={15} />{m.errors[f.key]}</p>}
+            {m.errors[f.key] && !edited[f.key] && <p className="ferr" role="alert"><Icon name="alert" size={15} />{m.errors[f.key]}</p>}
           </div>
         );
       })}
