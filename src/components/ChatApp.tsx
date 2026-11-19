@@ -34,6 +34,7 @@ export default function ChatApp({ botId }: { botId: string }) {
   const [draft, setDraft] = useState<Draft>({ key: '', values: {}, codes: {} });
   /** 서버가 오류를 알려 준 뒤 고객이 다시 손댄 항목 — 그 항목의 지난 오류 문구는 다음에 낼 때까지 숨긴다 */
   const [edited, setEdited] = useState<Record<string, boolean>>({});
+  const [menuOpen, setMenuOpen] = useState(false);
   const [today] = useState(() => dateChip(new Date()));
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -74,11 +75,11 @@ export default function ChatApp({ botId }: { botId: string }) {
     }
     setBusy(false);
   };
-  const say = (text: string) => { if (text.trim()) void send({ type: 'text', text }); };
+  const say = (text: string) => { setMenuOpen(false); if (text.trim()) void send({ type: 'text', text }); };
   const restart = async () => {
     if (busy) return;
     setBusy(true); setNotice('');
-    try { const started = await startSession(botId); setSession({ id: started.sessionId, view: started }); setStamps([]); setDraft({ key: '', values: {}, codes: {} }); setEdited({}); }
+    try { const started = await startSession(botId); setSession({ id: started.sessionId, view: started }); setStamps([]); setDraft({ key: '', values: {}, codes: {} }); setEdited({}); setMenuOpen(false); }
     catch (e) { setNotice(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); }
     setBusy(false);
   };
@@ -128,12 +129,19 @@ export default function ChatApp({ botId }: { botId: string }) {
         {notice && <p className="sysline err" role="alert">{notice}</p>}
       </div>
       <div className="dock">
+        {menuOpen && (
+          <div className="menusheet" id="quick-menu" role="group" aria-label="빠른 메뉴">
+            {intro.menus.length > 0
+              ? <div className="menus">{intro.menus.map((m) => <button key={m.label} type="button" disabled={busy} onClick={() => say(m.say)}><span className="mi"><Icon name={m.icon || 'help'} /></span>{m.label}</button>)}</div>
+              : <p className="sysline">등록된 빠른 메뉴가 없어요. 궁금한 점을 아래에 입력해 주세요.</p>}
+          </div>
+        )}
         <div className="quick">
           <button type="button" className="qbtn brand" disabled={busy} onClick={() => say('상담사 연결해 주세요')}><Icon name="headset" size={16} />상담사 채팅</button>
           <button type="button" className="qbtn" disabled={busy} onClick={() => void restart()}><Icon name="home" size={16} />처음으로</button>
         </div>
         <form className="inputbar" onSubmit={(e) => { e.preventDefault(); const el = inputRef.current; if (!el || !el.value.trim() || busy) return; const v = el.value; el.value = ''; say(v); el.focus(); }}>
-          <button type="button" className="menubtn" onClick={() => void restart()} aria-label="메뉴 보기"><Icon name="menu" size={22} /><span>메뉴</span></button>
+          <button type="button" className="menubtn" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? '메뉴 닫기' : '메뉴 보기'} aria-expanded={menuOpen} aria-controls="quick-menu"><Icon name="menu" size={22} /><span>메뉴</span></button>
           <input ref={inputRef} placeholder={skin.placeholder} aria-label="메시지" autoComplete="off" enterKeyHint="send" maxLength={500} />
           <button type="submit" className="send" aria-label="보내기" disabled={busy}><Icon name="send" size={22} /></button>
         </form>
