@@ -18,7 +18,7 @@ export default function BotListPage() {
             <div className="botlist">
               <h1>어느 챗봇과 대화할까요?</h1>
               {bots.length === 0 && <p className="sysline">아직 공개된 챗봇이 없어요.</p>}
-              {bots.map((b) => <Link key={b.id} href={`/${b.id}`}><b>{b.name}</b><span>{b.desc || b.channels.join(' · ')}</span></Link>)}
+              {bots.map((b) => <Link key={b.id} href={`/${b.id}`}><b>{b.name}</b><span>{b.channels.join(' · ')}</span></Link>)}
             </div>
           )}
         </main>

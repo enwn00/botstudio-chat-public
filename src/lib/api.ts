@@ -1,6 +1,6 @@
-// 서버의 챗봇 전용 API(/api/chat/v1). 공개된 것만 내려온다 — 초안 그래프와 학습 전 예시 문장은 이 화면에 오지 않는다.
-import { normalizeGraph } from './graph';
-import type { Bot, Entity, FlowKind, Graph, Intent, Nlu } from './types';
+// 대화 실행 서비스(botstudio-runtime)의 대화 API.
+// 브라우저는 이 앱의 /runtime/v1/* 를 부르고 Next.js 가 실행 서비스로 넘긴다(next.config.ts).
+// 이 화면에는 그래프도 엔진도 없다 — 말을 보내고, 봇이 한 말과 지금 기다리는 것을 받아 그리기만 한다.
 
 export interface Skin {
   preset: string; brand: string; headerBg: string; headerFg: string; sheetBg: string;
@@ -9,29 +9,59 @@ export interface Skin {
 }
 export interface IntroMenu { label: string; say: string; icon?: string }
 export interface Intro { use: boolean; greeting: string; highlight: string; sub: string; menus: IntroMenu[] }
-export interface ChatBot { bot: Bot; skin: Skin; intro: Intro }
-export interface BotCard { id: string; name: string; desc: string; channels: string[] }
 
-interface ApiChatBot {
-  id: string; name: string; channels: string[]; skin: Skin; intro: Intro; intents: Intent[]; entities: Entity[]; nlu: Nlu;
-  flows: { id: string; name: string; kind: FlowKind; ver: number; graph: Graph }[];
+/** 채팅창을 그리는 데 필요한 것 */
+export interface BotInfo { id: string; name: string; release: number; skin: Skin; intro: Intro }
+export interface BotCard { id: string; name: string; channels: string[] }
+
+export interface FieldSpec { key: string; label: string; type: string; required?: boolean; options?: string[]; visible?: { target: string; op: string; value: string } | null }
+
+export type ViewMessage =
+  | { index: number; type: 'user'; text: string }
+  | { index: number; type: 'bot'; text: string; source?: string; replies?: string[] }
+  | { index: number; type: 'notice'; text: string }
+  | { index: number; type: 'form'; title: string; desc: string; fields: FieldSpec[]; values: Record<string, string>; errors: Record<string, string>; verify: Record<string, { sent: boolean; ok: boolean }>; done: boolean; abandoned: boolean }
+  | { index: number; type: 'list'; title: string; columns: { key: string; label: string }[]; items: Record<string, string>[]; chosen: number | null; done: boolean };
+
+/** 대화의 지금 모습 — 메시지 전체와, 고객의 답을 기다리는 메시지(wait.index 는 메시지의 index 값) */
+export interface View {
+  messages: ViewMessage[];
+  wait: { type: 'choice' | 'confirm' | 'form' | 'list'; index: number } | null;
+  ended: boolean;
 }
 
-async function get<T>(path: string): Promise<T> {
-  const res = await fetch('/api/chat/v1' + path, { headers: { Accept: 'application/json' }, cache: 'no-store' });
-  if (res.status === 404) throw new Error('이 주소의 챗봇을 찾을 수 없어요.');
-  if (!res.ok) throw new Error(`잠시 연결이 원활하지 않아요. (${res.status})`);
-  return (await res.json()).data as T;
+export type Input =
+  | { type: 'text'; text: string }
+  | { type: 'choice'; label: string }
+  | { type: 'form'; values: Record<string, string> }
+  | { type: 'form_exit' }
+  | { type: 'send_code'; field: string; phone: string }
+  | { type: 'check_code'; field: string; code: string }
+  | { type: 'pick'; index: number };
+
+/** 서버가 거절했다. status 409 는 「지금은 받을 수 없는 입력」, 404 는 없는 봇 · 끊긴 대화 */
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) { super(message); this.status = status; }
 }
 
-export const fetchBots = () => get<BotCard[]>('/bots');
-
-/** 공개된 봇을 받아, 대화 엔진이 쓰는 모양(Bot)으로 바꾼다. 여기서는 운영 그래프가 곧 그래프다. */
-export async function fetchChatBot(id: string): Promise<ChatBot> {
-  const b = await get<ApiChatBot>('/bots/' + encodeURIComponent(id));
-  const bot: Bot = {
-    id: b.id, name: b.name, desc: '', channels: b.channels, created: null, intents: b.intents, entities: b.entities, nlu: b.nlu, contexts: [], history: [], evals: [], evalRun: null,
-    flows: b.flows.map((f) => { const graph = normalizeGraph(f.graph); return { id: f.id, name: f.name, kind: f.kind, active: true, graph, saved: graph, savedName: f.name, live: { ver: f.ver, graph, at: '' }, updated: '', dirty: false }; }),
-  };
-  return { bot, skin: b.skin, intro: b.intro };
+async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch('/runtime/v1' + path, {
+      method, cache: 'no-store',
+      headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, '잠시 연결이 원활하지 않아요. 조금 뒤에 다시 시도해 주세요.');
+  }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, typeof json?.message === 'string' ? json.message : `잠시 연결이 원활하지 않아요. (${res.status})`);
+  return json as T;
 }
+
+export const fetchBots = () => call<BotCard[]>('GET', '/bots');
+export const fetchBot = (botId: string) => call<BotInfo>('GET', '/bots/' + encodeURIComponent(botId));
+export const startSession = (botId: string) => call<View & { sessionId: string; release: number }>('POST', `/bots/${encodeURIComponent(botId)}/sessions`, {});
+export const sendInput = (sessionId: string, input: Input) => call<View>('POST', `/sessions/${encodeURIComponent(sessionId)}/input`, input);
