@@ -95,6 +95,7 @@ export default function ChatApp({ botId }: { botId: string }) {
   return (
     <Shell title={skin.title || info.name} style={vars} onRestart={() => void restart()}>
       <div className="scroll" ref={scrollRef}>
+        {info.notice && <p className="demo-notice" role="note">{info.notice}</p>}
         <div className="datechip">{today}</div>
         {intro.use && (
           <section className="intro" aria-label="인사">

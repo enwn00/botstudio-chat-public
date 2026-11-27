@@ -48,6 +48,7 @@ p { margin: 0; }
 .row.me .bubble { max-width: 300px; padding: 7px 15px; border-radius: 18px 6px 18px 18px; background: var(--me-bg); color: var(--me-fg); font-weight: 600; overflow-wrap: anywhere; }
 .row.bot { gap: 6px; justify-items: start; }
 .row.bot .bubble { width: 100%; padding: 14px 18px; border-radius: var(--radius); background: var(--bot-bg); color: var(--bot-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.demo-notice { position: sticky; top: 0; z-index: 2; margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: #FFF4D6; color: #5C4300; border: 1px solid #F0D58A; font-size: 13px; line-height: 1.45; }
 .row.bot .bubble.waiting { color: var(--sub); animation: waiting 1.2s ease-in-out infinite; }
 @keyframes waiting { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .row.bot .bubble.waiting { animation: none; } }

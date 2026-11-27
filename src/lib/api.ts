@@ -11,7 +11,8 @@ export interface IntroMenu { label: string; say: string; icon?: string }
 export interface Intro { use: boolean; greeting: string; highlight: string; sub: string; menus: IntroMenu[] }
 
 /** 채팅창을 그리는 데 필요한 것 */
-export interface BotInfo { id: string; name: string; release: number; skin: Skin; intro: Intro }
+/** notice 는 공개 데모에서 띄우는 안내(실행 서비스의 DEMO_NOTICE). 없으면 띄우지 않는다 */
+export interface BotInfo { id: string; name: string; release: number; skin: Skin; intro: Intro; notice?: string }
 export interface BotCard { id: string; name: string; channels: string[] }
 
 export interface FieldSpec { key: string; label: string; type: string; required?: boolean; options?: string[]; visible?: { target: string; op: string; value: string } | null }
