@@ -203,7 +203,7 @@ function ListCard({ m, busy, send }: { m: ListMessage; busy: boolean; send: (inp
     <div className="card list">
       <b className="ct">{m.title} <small>{m.items.length}건</small></b>
       {m.items.map((it, j) => (
-        <button key={j} type="button" className={m.chosen === j ? 'on' : ''} disabled={m.done || busy} onClick={() => void send({ type: 'pick', index: j })}>
+        <button key={j} type="button" className={m.chosen === j ? 'on' : ''} aria-pressed={m.chosen === j} disabled={m.done || busy} onClick={() => void send({ type: 'pick', index: j })}>
           <span><b>{m.columns.slice(0, 2).map((c) => it[c.key]).join(' · ') || '(항목)'}</b>{m.columns.length > 2 && <small>{m.columns.slice(2).map((c) => `${c.label} ${it[c.key]}`).join(' · ')}</small>}</span>
           {m.chosen === j ? <Icon name="check" /> : <Icon name="chevron" />}
         </button>
