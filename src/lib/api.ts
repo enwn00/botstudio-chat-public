@@ -29,7 +29,10 @@ export type ViewMessage =
 export interface View {
   messages: ViewMessage[];
   wait: { type: 'choice' | 'confirm' | 'form' | 'list'; index: number } | null;
+  /** 진행 중인 흐름이 없다 */
   ended: boolean;
+  /** 시나리오(또는 상담사 연결)를 끝까지 마쳤다. 문서 답처럼 한 번 답하고 만 것은 아니다. 예전 실행 서비스는 주지 않는다 */
+  closed?: boolean;
 }
 
 export type Input =
