@@ -27,6 +27,9 @@ jobs:
       - name: 린트
         run: npm run lint
 
+      - name: 테스트
+        run: npm test
+
   # 운영 이미지(docker/Dockerfile.prod)가 계속 만들어지고(next build 포함), 만든 것이 실제로 뜨는지 본다
   image:
     name: 운영 이미지

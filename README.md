@@ -50,4 +50,5 @@ docker/             개발용 이미지 · entrypoint
 ```bash
 docker compose exec chat npm run typecheck
 docker compose exec chat npm run lint
+docker compose exec chat npm test            # 대화 API 를 부르는 곳의 테스트(보내는 주소 · 실패했을 때의 문장) — 화면 동작(E2E)은 보지 않는다
 ```
