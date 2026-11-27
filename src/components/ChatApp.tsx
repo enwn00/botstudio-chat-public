@@ -120,11 +120,13 @@ export default function ChatApp({ botId }: { botId: string }) {
           return (
             <div key={m.index} className="row bot">
               <BotFace size={34} />
-              <div className="bubble">{m.text}{m.source && <span className="src">근거 · {m.source}</span>}</div>
+              <div className="bubble">{m.text}{(m.sources?.length || m.source) && <span className="src">근거 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}</div>
               {m.replies && <div className="replies">{m.replies.map((r) => <button key={r} type="button" className="obtn" disabled={busy} onClick={() => void send({ type: 'choice', label: r })}>{r}</button>)}</div>}
             </div>
           );
         })}
+        {/* 문서로 답할 때는 언어 모델이 답을 만드느라 몇 초 걸릴 수 있다 */}
+        {busy && <div className="row bot" aria-live="polite"><BotFace size={34} /><div className="bubble waiting">답을 찾고 있어요…</div></div>}
         {view.ended && <p className="sysline">대화를 마쳤어요. 더 궁금한 점이 있으면 아래에 입력해 주세요.</p>}
         {notice && <p className="sysline err" role="alert">{notice}</p>}
       </div>

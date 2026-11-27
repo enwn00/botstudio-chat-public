@@ -48,6 +48,9 @@ p { margin: 0; }
 .row.me .bubble { max-width: 300px; padding: 7px 15px; border-radius: 18px 6px 18px 18px; background: var(--me-bg); color: var(--me-fg); font-weight: 600; overflow-wrap: anywhere; }
 .row.bot { gap: 6px; justify-items: start; }
 .row.bot .bubble { width: 100%; padding: 14px 18px; border-radius: var(--radius); background: var(--bot-bg); color: var(--bot-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.row.bot .bubble.waiting { color: var(--sub); animation: waiting 1.2s ease-in-out infinite; }
+@keyframes waiting { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .row.bot .bubble.waiting { animation: none; } }
 .row.bot .src { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgb(22 25 29 / 10%); color: var(--sub); font-size: 13px; }
 .replies { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 2px; }
 .sysline { justify-self: center; text-align: center; color: var(--sub); font-size: 13px; padding: 2px 10px; }
