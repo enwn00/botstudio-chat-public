@@ -6,7 +6,7 @@
   --radius: 12px; --fs: 15px;
   --ink: #16191D; --sub: #5F6973; --faint: #6B7580; --line: #C9D0D7; --line-soft: #E4E8EC;
   --ok: #177A45; --error: #C8372D; --error-bg: #FDECEA;
-  --font: var(--font-noto), -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font: "Noto Sans KR Variable", "Noto Sans KR", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   color-scheme: light;
 }
 *, *::before, *::after { box-sizing: border-box; }
