@@ -11,7 +11,8 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; }
-body { margin: 0; background: #E9EEF2; color: var(--ink); font: var(--fs)/1.55 var(--font); -webkit-font-smoothing: antialiased; }
+/* 한글은 낱말(띄어쓰기) 단위로 줄을 바꾼다 — 그냥 두면 「아 / 래에」처럼 낱말 중간에서 끊긴다. 띄어쓰기 없는 긴 글(주소)은 어디서든 끊는다 */
+body { margin: 0; background: #E9EEF2; color: var(--ink); font: var(--fs)/1.55 var(--font); -webkit-font-smoothing: antialiased; word-break: keep-all; overflow-wrap: anywhere; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
