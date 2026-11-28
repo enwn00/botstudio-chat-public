@@ -124,6 +124,7 @@ export default function ChatApp({ botId }: { botId: string }) {
             <div key={m.index} className="row bot">
               <BotFace size={34} />
               <div className="bubble">{m.text}{(m.sources?.length || m.source) && <span className="src">근거 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}</div>
+              {m.links && m.links.length > 0 && <div className="links">{m.links.filter((l) => /^https?:\/\//.test(l.url)).map((l) => <a key={l.url + l.label} className="lbtn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}<Icon name="chevron" size={16} /></a>)}</div>}
               {m.replies && <div className="replies">{m.replies.map((r) => <button key={r} type="button" className="obtn" disabled={busy} onClick={() => void send({ type: 'choice', label: r })}>{r}</button>)}</div>}
             </div>
           );

@@ -21,7 +21,7 @@ export interface FieldSpec { key: string; label: string; type: string; required?
 export type ViewMessage =
   | { index: number; type: 'user'; text: string }
   /** source 는 대표 근거, sources 는 답이 인용한 근거 전부(문서로 답했을 때) */
-  | { index: number; type: 'bot'; text: string; source?: string; sources?: string[]; replies?: string[] }
+  | { index: number; type: 'bot'; text: string; source?: string; sources?: string[]; replies?: string[]; links?: { label: string; url: string }[] }
   | { index: number; type: 'notice'; text: string }
   | { index: number; type: 'form'; title: string; desc: string; fields: FieldSpec[]; values: Record<string, string>; errors: Record<string, string>; verify: Record<string, { sent: boolean; ok: boolean; testCode?: string }>; done: boolean; abandoned: boolean }
   | { index: number; type: 'list'; title: string; columns: { key: string; label: string }[]; items: Record<string, string>[]; chosen: number | null; done: boolean };

@@ -61,6 +61,10 @@ p { margin: 0; }
 /* 버튼 */
 .obtn { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet-bg); font-size: 15px; }
 .obtn:hover { border-color: var(--brand); color: var(--brand); }
+.links { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+.lbtn { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 8px 14px; border: 1px solid var(--brand); border-radius: 10px; background: var(--sheet-bg); color: var(--brand); font-size: 15px; font-weight: 600; text-decoration: none; }
+.lbtn:hover { background: var(--brand); color: #fff; }
+.lbtn svg { transform: rotate(-90deg); }
 .pbtn { min-height: 44px; padding: 8px 12px; border: 1px solid var(--me-bg); border-radius: 10px; background: var(--me-bg); color: var(--me-fg); font-weight: 700; }
 .pbtn:hover { filter: brightness(.94); }
 
