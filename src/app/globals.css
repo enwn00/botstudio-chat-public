@@ -135,3 +135,5 @@ p { margin: 0; }
 .row.list { display: block; max-width: 100%; }
 .row.list .lst-wrap { max-width: 340px; }
 .row.list .lst-wrap:has(.lst-carousel) { max-width: 100%; }
+.row.web { display: block; max-width: 100%; }
+.row.web .web-wrap { max-width: 360px; }

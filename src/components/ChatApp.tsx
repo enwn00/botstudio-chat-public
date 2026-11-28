@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, fetchBot, sendInput, startSession, type BotInfo, type FieldSpec, type Input, type View, type ViewMessage } from '@/lib/api';
 import { BotFace, Icon } from './icons';
 import { ListView } from './rich/ListView';
+import { WebView } from './rich/WebView';
 
 type FormMessage = Extract<ViewMessage, { type: 'form' }>;
 /** 기다리는 입력 폼에 고객이 치고 있는 값. key 가 달라지면(다른 폼이 오면) 비운다 */
@@ -121,6 +122,7 @@ export default function ChatApp({ botId }: { botId: string }) {
           if (m.type === 'user') { mine++; return <div key={m.index} className="row me">{skin.showTime && stamps[mine] && <span className="time">{stamps[mine]}</span>}<div className="bubble">{m.text}</div></div>; }
           if (m.type === 'notice') return <p key={m.index} className="sysline">{m.text}</p>;
           if (m.type === 'form') return <FormCard key={m.index} m={m} waiting={m === waitingForm} draft={active} setDraft={setDraft} edited={edited} markEdited={(key) => setEdited((prev) => (prev[key] ? prev : { ...prev, [key]: true }))} busy={busy} send={send} />;
+          if (m.type === 'web') return <div key={m.index} className="row web"><WebView m={m} autoKey={`${session.id}:${m.index}`} /></div>;
           if (m.type === 'list') return <div key={m.index} className="row list"><ListView m={m} waiting={view.wait?.type === 'list' && view.wait.index === m.index} busy={busy} onPick={(index) => void send({ type: 'pick', index })} fontScale={FONT_SCALE[skin.fontSize] ?? 1} /></div>;
           return (
             <div key={m.index} className="row bot">
