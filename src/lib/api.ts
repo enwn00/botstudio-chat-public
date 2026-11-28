@@ -15,6 +15,7 @@ export interface Intro { use: boolean; greeting: string; highlight: string; sub:
 export interface BotInfo { id: string; name: string; release: number; skin: Skin; intro: Intro; notice?: string }
 export interface BotCard { id: string; name: string; channels: string[] }
 
+/** 폼의 verify[항목].testCode — 문자를 보내지 않는 시험 방식에서 서버가 실어 주는 인증번호. 화면이 그대로 보여 준다(실제 발송기가 붙으면 오지 않는다) */
 export interface FieldSpec { key: string; label: string; type: string; required?: boolean; options?: string[]; visible?: { target: string; op: string; value: string } | null }
 
 export type ViewMessage =
@@ -22,7 +23,7 @@ export type ViewMessage =
   /** source 는 대표 근거, sources 는 답이 인용한 근거 전부(문서로 답했을 때) */
   | { index: number; type: 'bot'; text: string; source?: string; sources?: string[]; replies?: string[] }
   | { index: number; type: 'notice'; text: string }
-  | { index: number; type: 'form'; title: string; desc: string; fields: FieldSpec[]; values: Record<string, string>; errors: Record<string, string>; verify: Record<string, { sent: boolean; ok: boolean }>; done: boolean; abandoned: boolean }
+  | { index: number; type: 'form'; title: string; desc: string; fields: FieldSpec[]; values: Record<string, string>; errors: Record<string, string>; verify: Record<string, { sent: boolean; ok: boolean; testCode?: string }>; done: boolean; abandoned: boolean }
   | { index: number; type: 'list'; title: string; columns: { key: string; label: string }[]; items: Record<string, string>[]; chosen: number | null; done: boolean };
 
 /** 대화의 지금 모습 — 메시지 전체와, 고객의 답을 기다리는 메시지(wait.index 는 메시지의 index 값) */

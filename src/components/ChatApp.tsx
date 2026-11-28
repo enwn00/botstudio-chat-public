@@ -185,6 +185,8 @@ function FormCard({ m, waiting, draft, setDraft, edited, markEdited, busy, send 
             {f.type === 'phone_verify' && (
               <>
                 <div className="inline"><input inputMode="numeric" placeholder="01012345678" value={v} readOnly={vs.ok} onChange={(e) => set(f.key, e.target.value)} aria-label={f.label} />{!vs.ok && <button type="button" className="obtn" disabled={busy} onClick={() => void send({ type: 'send_code', field: f.key, phone: v })}>{vs.sent ? '다시 받기' : '인증번호 받기'}</button>}</div>
+                {/* 문자를 실제로 보내지 못하는 동안은 서버가 만든 인증번호를 그대로 보여 준다 — 보여 주지 않으면 인증을 마칠 길이 없다 */}
+                {!vs.ok && vs.sent && vs.testCode && <p className="fnote" role="note">시험 환경이라 문자를 보내지 않아요. 인증번호 <b>{vs.testCode}</b> · 3분 안에 넣어 주세요.</p>}
                 {vs.ok ? <p className="fok"><Icon name="check" size={15} />인증을 마쳤어요</p> : vs.sent && (
                   <div className="inline"><input inputMode="numeric" maxLength={6} placeholder="인증번호 6자리" value={draft.codes[f.key] || ''} onChange={(e) => setDraft({ ...draft, codes: { ...draft.codes, [f.key]: e.target.value } })} aria-label="인증번호" /><button type="button" className="obtn" disabled={busy} onClick={() => void send({ type: 'check_code', field: f.key, code: draft.codes[f.key] || '' }).then(() => setDraft({ ...draft, codes: { ...draft.codes, [f.key]: '' } }))}>확인</button></div>
                 )}
