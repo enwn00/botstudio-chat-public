@@ -5,9 +5,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, fetchBot, sendInput, startSession, type BotInfo, type FieldSpec, type Input, type View, type ViewMessage } from '@/lib/api';
 import { BotFace, Icon } from './icons';
+import { ListView } from './rich/ListView';
 
 type FormMessage = Extract<ViewMessage, { type: 'form' }>;
-type ListMessage = Extract<ViewMessage, { type: 'list' }>;
 /** 기다리는 입력 폼에 고객이 치고 있는 값. key 가 달라지면(다른 폼이 오면) 비운다 */
 interface Draft { key: string; values: Record<string, string>; codes: Record<string, string> }
 
@@ -17,6 +17,8 @@ const dateChip = (d: Date) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad
 const clock = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 /** 글자로 받는 항목의 입력칸에 흐리게 보여 줄 적는 법 — 날짜 · 시간은 말로 적으면 서버가 읽는다 */
 const FIELD_HINTS: Record<string, string> = { bizno: '숫자 10자리', date: '내일, 12월 3일', time: '오후 2시, 14:30' };
+/** 스킨 글자 크기의 배율 — 목록 · 웹 콘텐츠 안의 관리자 CSS 글자 크기에 곱한다(채팅창 글자 15px 기준) */
+const FONT_SCALE: Record<string, number> = { sm: 14 / 15, md: 1, lg: 16.5 / 15 };
 const formKey = (m: FormMessage) => m.title + '|' + m.fields.map((f) => f.key).join(',');
 /** 「앞 항목이 ○○일 때만 보인다」 — 치는 동안은 화면에서 판단하고, 낼 때 서버가 다시 본다 */
 const visible = (f: FieldSpec, values: Record<string, string>) => {
@@ -119,7 +121,7 @@ export default function ChatApp({ botId }: { botId: string }) {
           if (m.type === 'user') { mine++; return <div key={m.index} className="row me">{skin.showTime && stamps[mine] && <span className="time">{stamps[mine]}</span>}<div className="bubble">{m.text}</div></div>; }
           if (m.type === 'notice') return <p key={m.index} className="sysline">{m.text}</p>;
           if (m.type === 'form') return <FormCard key={m.index} m={m} waiting={m === waitingForm} draft={active} setDraft={setDraft} edited={edited} markEdited={(key) => setEdited((prev) => (prev[key] ? prev : { ...prev, [key]: true }))} busy={busy} send={send} />;
-          if (m.type === 'list') return <ListCard key={m.index} m={m} busy={busy} send={send} />;
+          if (m.type === 'list') return <div key={m.index} className="row list"><ListView m={m} waiting={view.wait?.type === 'list' && view.wait.index === m.index} busy={busy} onPick={(index) => void send({ type: 'pick', index })} fontScale={FONT_SCALE[skin.fontSize] ?? 1} /></div>;
           return (
             <div key={m.index} className="row bot">
               <BotFace size={34} />
@@ -199,20 +201,6 @@ function FormCard({ m, waiting, draft, setDraft, edited, markEdited, busy, send 
         );
       })}
       <div className="fbtns"><button type="button" className="obtn" disabled={busy} onClick={() => void send({ type: 'form_exit' })}>나가기</button><button type="button" className="pbtn" disabled={busy} onClick={() => void send({ type: 'form', values })}>확인</button></div>
-    </div>
-  );
-}
-
-function ListCard({ m, busy, send }: { m: ListMessage; busy: boolean; send: (input: Input) => Promise<void> }) {
-  return (
-    <div className="card list">
-      <b className="ct">{m.title} <small>{m.items.length}건</small></b>
-      {m.items.map((it, j) => (
-        <button key={j} type="button" className={m.chosen === j ? 'on' : ''} aria-pressed={m.chosen === j} disabled={m.done || busy} onClick={() => void send({ type: 'pick', index: j })}>
-          <span><b>{m.columns.slice(0, 2).map((c) => it[c.key]).join(' · ') || '(항목)'}</b>{m.columns.length > 2 && <small>{m.columns.slice(2).map((c) => `${c.label} ${it[c.key]}`).join(' · ')}</small>}</span>
-          {m.chosen === j ? <Icon name="check" /> : <Icon name="chevron" />}
-        </button>
-      ))}
     </div>
   );
 }

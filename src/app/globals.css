@@ -130,3 +130,8 @@ p { margin: 0; }
 .botlist a b { font-size: 16px; }
 .botlist a span { color: var(--sub); font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .scroll { scroll-behavior: auto; } .spinner { animation: none; } }
+
+/* 목록 — 틀(세로 · 가로로 넘기기 · 바둑판)은 components/rich/rich.css, 카드 모양은 관리자 CSS. 말풍선 칸에 맞춰 폭을 정한다 */
+.row.list { display: block; max-width: 100%; }
+.row.list .lstbox { max-width: 340px; }
+.row.list .lst-carousel { max-width: 100%; }

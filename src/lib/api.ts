@@ -1,6 +1,7 @@
 // 대화 실행 서비스(botstudio-runtime)의 대화 API.
 // 브라우저는 이 앱의 /runtime/v1/* 를 부르고 Next.js 가 실행 서비스로 넘긴다(next.config.ts).
 // 이 화면에는 그래프도 엔진도 없다 — 말을 보내고, 봇이 한 말과 지금 기다리는 것을 받아 그리기만 한다.
+import type { ListMessage } from '@/components/rich/ListView';
 
 export interface Skin {
   preset: string; brand: string; headerBg: string; headerFg: string; sheetBg: string;
@@ -24,7 +25,8 @@ export type ViewMessage =
   | { index: number; type: 'bot'; text: string; source?: string; sources?: string[]; replies?: string[]; links?: { label: string; url: string }[] }
   | { index: number; type: 'notice'; text: string }
   | { index: number; type: 'form'; title: string; desc: string; fields: FieldSpec[]; values: Record<string, string>; errors: Record<string, string>; verify: Record<string, { sent: boolean; ok: boolean; testCode?: string }>; done: boolean; abandoned: boolean }
-  | { index: number; type: 'list'; title: string; columns: { key: string; label: string }[]; items: Record<string, string>[]; chosen: number | null; done: boolean };
+  /** 목록 — 관리자가 정한 틀로 그린 카드와 범위를 묶은 CSS(원래 항목 값은 오지 않는다). 그리기는 components/rich/ListView.tsx */
+  | ListMessage;
 
 /** 대화의 지금 모습 — 메시지 전체와, 고객의 답을 기다리는 메시지(wait.index 는 메시지의 index 값) */
 export interface View {
