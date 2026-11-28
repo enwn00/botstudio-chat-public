@@ -15,6 +15,8 @@ const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const pad = (n: number) => String(n).padStart(2, '0');
 const dateChip = (d: Date) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} (${DOW[d.getDay()]})`;
 const clock = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+/** 글자로 받는 항목의 입력칸에 흐리게 보여 줄 적는 법 — 날짜 · 시간은 말로 적으면 서버가 읽는다 */
+const FIELD_HINTS: Record<string, string> = { bizno: '숫자 10자리', date: '내일, 12월 3일', time: '오후 2시, 14:30' };
 const formKey = (m: FormMessage) => m.title + '|' + m.fields.map((f) => f.key).join(',');
 /** 「앞 항목이 ○○일 때만 보인다」 — 치는 동안은 화면에서 판단하고, 낼 때 서버가 다시 본다 */
 const visible = (f: FieldSpec, values: Record<string, string>) => {
@@ -188,7 +190,7 @@ function FormCard({ m, waiting, draft, setDraft, edited, markEdited, busy, send 
                 )}
               </>
             )}
-            {!['radio', 'select', 'phone_verify'].includes(f.type) && <input value={v} onChange={(e) => set(f.key, e.target.value)} inputMode={f.type === 'bizno' || f.type === 'number' ? 'numeric' : undefined} placeholder={f.type === 'bizno' ? '숫자 10자리' : undefined} aria-label={f.label} />}
+            {!['radio', 'select', 'phone_verify'].includes(f.type) && <input value={v} onChange={(e) => set(f.key, e.target.value)} inputMode={f.type === 'bizno' || f.type === 'number' ? 'numeric' : undefined} placeholder={FIELD_HINTS[f.type]} aria-label={f.label} />}
             {m.errors[f.key] && !edited[f.key] && <p className="ferr" role="alert"><Icon name="alert" size={15} />{m.errors[f.key]}</p>}
           </div>
         );
