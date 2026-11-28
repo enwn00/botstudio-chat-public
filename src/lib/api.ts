@@ -33,6 +33,8 @@ export interface View {
   ended: boolean;
   /** 시나리오(또는 상담사 연결)를 끝까지 마쳤다. 문서 답처럼 한 번 답하고 만 것은 아니다. 예전 실행 서비스는 주지 않는다 */
   closed?: boolean;
+  /** 상담사에게 넘기며 끝났다(시나리오 안의 상담사 연결도). 예전 실행 서비스는 주지 않는다 */
+  handoff?: boolean;
 }
 
 export type Input =
