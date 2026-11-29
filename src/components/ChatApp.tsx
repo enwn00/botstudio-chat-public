@@ -3,13 +3,13 @@
 // 챗봇 페이지(고객 화면). 대화 실행 서비스에 말을 보내고, 받은 메시지를 그린다.
 // 시나리오를 실행하는 코드는 이 화면에 없다. 입력 폼에 치는 값만 보내기 전까지 여기서 들고 있는다.
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, fetchBot, sendInput, startSession, type BotInfo, type FieldSpec, type Input, type View, type ViewMessage } from '@/lib/api';
+import { ApiError, fetchBot, sendInput, startSession, type BotInfo, type Input, type View, type ViewMessage } from '@/lib/api';
 import { BotFace, Icon } from './icons';
 import { ListView } from './rich/ListView';
 import { WebView } from './rich/WebView';
-import { visibleOf } from '@/lib/cond';
 
 type FormMessage = Extract<ViewMessage, { type: 'form' }>;
+import { FormView } from './form/FormView';
 /** 기다리는 입력 폼에 고객이 치고 있는 값. key 가 달라지면(다른 폼이 오면) 비운다 */
 interface Draft { key: string; values: Record<string, string>; codes: Record<string, string> }
 
@@ -18,15 +18,9 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const dateChip = (d: Date) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} (${DOW[d.getDay()]})`;
 const clock = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 /** 글자로 받는 항목의 입력칸에 흐리게 보여 줄 적는 법 — 날짜 · 시간은 말로 적으면 서버가 읽는다 */
-const FIELD_HINTS: Record<string, string> = { bizno: '숫자 10자리', date: '내일, 12월 3일', time: '오후 2시, 14:30' };
 /** 스킨 글자 크기의 배율 — 목록 · 웹 콘텐츠 안의 관리자 CSS 글자 크기에 곱한다(채팅창 글자 15px 기준) */
 const FONT_SCALE: Record<string, number> = { sm: 14 / 15, md: 1, lg: 16.5 / 15 };
 const formKey = (m: FormMessage) => m.title + '|' + m.fields.map((f) => f.key).join(',');
-/**
- * 「앞 항목이 ○○일 때만 보인다」 — 치는 동안은 화면에서 판단하고, 낼 때 서버가 다시 본다. 서버와 같은 함수(lib/cond.ts visibleOf)를 쓰고,
- * 대화 변수를 보는 조건은 서버가 판정해 보낸 값(fixed)을 쓴다 — 화면과 서버의 판정이 어긋나지 않게
- */
-const visible = (f: FieldSpec, values: Record<string, string>, fixed?: Record<string, boolean>) => visibleOf(f, values, {}, fixed);
 
 export default function ChatApp({ botId }: { botId: string }) {
   const [info, setInfo] = useState<BotInfo | null>(null);
@@ -121,7 +115,15 @@ export default function ChatApp({ botId }: { botId: string }) {
         {view.messages.map((m) => {
           if (m.type === 'user') { mine++; return <div key={m.index} className="row me">{skin.showTime && stamps[mine] && <span className="time">{stamps[mine]}</span>}<div className="bubble">{m.text}</div></div>; }
           if (m.type === 'notice') return <p key={m.index} className="sysline">{m.text}</p>;
-          if (m.type === 'form') return <FormCard key={m.index} m={m} waiting={m === waitingForm} draft={active} setDraft={setDraft} edited={edited} markEdited={(key) => setEdited((prev) => (prev[key] ? prev : { ...prev, [key]: true }))} busy={busy} send={send} />;
+          if (m.type === 'form') {
+            const markEdited = (key: string) => setEdited((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+            return (
+              <FormView key={m.index} m={m} active={m === waitingForm} busy={busy} edited={edited} send={send}
+                values={active.values} codes={active.codes}
+                onValue={(key, v) => { markEdited(key); setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), values: { ...(d.key === active.key ? d.values : active.values), [key]: v } })); }}
+                onCode={(key, c) => setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), codes: { ...(d.key === active.key ? d.codes : {}), [key]: c } }))} />
+            );
+          }
           if (m.type === 'web') return <div key={m.index} className="row web"><WebView m={m} autoKey={`${session.id}:${m.index}`} /></div>;
           if (m.type === 'list') return <div key={m.index} className="row list"><ListView m={m} waiting={view.wait?.type === 'list' && view.wait.index === m.index} busy={busy} onPick={(index) => void send({ type: 'pick', index })} fontScale={FONT_SCALE[skin.fontSize] ?? 1} /></div>;
           return (
@@ -172,37 +174,3 @@ function Shell({ title, style, onRestart, children }: { title: string; style?: R
   );
 }
 
-function FormCard({ m, waiting, draft, setDraft, edited, markEdited, busy, send }: { m: FormMessage; waiting: boolean; draft: Draft; setDraft: (d: Draft) => void; edited: Record<string, boolean>; markEdited: (key: string) => void; busy: boolean; send: (input: Input) => Promise<void> }) {
-  if (m.done || !waiting) return <div className="card done"><b>{m.title}</b><span><Icon name="check" size={16} />{m.abandoned ? '다른 문의로 넘어가 닫았어요' : m.done ? '입력을 마쳤어요' : '닫힌 입력이에요'}</span></div>;
-  const values = draft.values;
-  const set = (key: string, v: string) => { markEdited(key); setDraft({ ...draft, values: { ...values, [key]: v } }); };
-  return (
-    <div className="card form">
-      <b className="ct">{m.title}</b>
-      {m.desc && <p className="cd">{m.desc}</p>}
-      {m.fields.filter((f) => visible(f, values, m.fixed)).map((f) => {
-        const v = values[f.key] || '', vs = m.verify[f.key] || { sent: false, ok: false };
-        return (
-          <div key={f.key} className="field">
-            <span className="lab">{f.label}{f.required && <i>필수</i>}</span>
-            {f.type === 'radio' && <div className="opts" role="radiogroup" aria-label={f.label}>{(f.options || []).map((o) => <button key={o} type="button" role="radio" aria-checked={v === o} className={v === o ? 'on' : ''} onClick={() => set(f.key, o)}>{o}</button>)}</div>}
-            {f.type === 'select' && <select value={v} onChange={(e) => set(f.key, e.target.value)} aria-label={f.label}><option value="">골라 주세요</option>{(f.options || []).map((o) => <option key={o}>{o}</option>)}</select>}
-            {f.type === 'phone_verify' && (
-              <>
-                <div className="inline"><input inputMode="numeric" placeholder="01012345678" value={v} readOnly={vs.ok} onChange={(e) => set(f.key, e.target.value)} aria-label={f.label} />{!vs.ok && <button type="button" className="obtn" disabled={busy} onClick={() => void send({ type: 'send_code', field: f.key, phone: v })}>{vs.sent ? '다시 받기' : '인증번호 받기'}</button>}</div>
-                {/* 문자를 실제로 보내지 못하는 동안은 서버가 만든 인증번호를 그대로 보여 준다 — 보여 주지 않으면 인증을 마칠 길이 없다 */}
-                {!vs.ok && vs.sent && vs.testCode && <p className="fnote" role="note">시험 환경이라 문자를 보내지 않아요. 인증번호 <b>{vs.testCode}</b> · 3분 안에 넣어 주세요.</p>}
-                {vs.ok ? <p className="fok"><Icon name="check" size={15} />인증을 마쳤어요</p> : vs.sent && (
-                  <div className="inline"><input inputMode="numeric" maxLength={6} placeholder="인증번호 6자리" value={draft.codes[f.key] || ''} onChange={(e) => setDraft({ ...draft, codes: { ...draft.codes, [f.key]: e.target.value } })} aria-label="인증번호" /><button type="button" className="obtn" disabled={busy} onClick={() => void send({ type: 'check_code', field: f.key, code: draft.codes[f.key] || '' }).then(() => setDraft({ ...draft, codes: { ...draft.codes, [f.key]: '' } }))}>확인</button></div>
-                )}
-              </>
-            )}
-            {!['radio', 'select', 'phone_verify'].includes(f.type) && <input value={v} onChange={(e) => set(f.key, e.target.value)} inputMode={f.type === 'bizno' || f.type === 'number' ? 'numeric' : undefined} placeholder={FIELD_HINTS[f.type]} aria-label={f.label} />}
-            {m.errors[f.key] && !edited[f.key] && <p className="ferr" role="alert"><Icon name="alert" size={15} />{m.errors[f.key]}</p>}
-          </div>
-        );
-      })}
-      <div className="fbtns"><button type="button" className="obtn" disabled={busy} onClick={() => void send({ type: 'form_exit' })}>나가기</button><button type="button" className="pbtn" disabled={busy} onClick={() => void send({ type: 'form', values })}>확인</button></div>
-    </div>
-  );
-}

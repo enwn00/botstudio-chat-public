@@ -18,14 +18,15 @@ export interface BotInfo { id: string; name: string; release: number; skin: Skin
 export interface BotCard { id: string; name: string; channels: string[] }
 
 /** 폼의 verify[항목].testCode — 문자를 보내지 않는 시험 방식에서 서버가 실어 주는 인증번호. 화면이 그대로 보여 준다(실제 발송기가 붙으면 오지 않는다) */
-export interface FieldSpec { key: string; label: string; type: string; required?: boolean; options?: string[]; visible?: { target: string; op: string; value: string } | null }
+import type { FormMessage } from '@/components/form/FormView';
 
 export type ViewMessage =
   | { index: number; type: 'user'; text: string }
   /** source 는 대표 근거, sources 는 답이 인용한 근거 전부(문서로 답했을 때) */
   | { index: number; type: 'bot'; text: string; source?: string; sources?: string[]; replies?: string[]; links?: { label: string; url: string }[] }
   | { index: number; type: 'notice'; text: string }
-  | { index: number; type: 'form'; title: string; desc: string; fields: FieldSpec[]; values: Record<string, string>; errors: Record<string, string>; verify: Record<string, { sent: boolean; ok: boolean; testCode?: string }>; done: boolean; abandoned: boolean; fixed?: Record<string, boolean> }
+  /** 입력 폼 — 그리기는 components/form/FormView.tsx(관리자 화면과 같은 사본) */
+  | FormMessage
   /** 목록 — 관리자가 정한 틀로 그린 카드와 범위를 묶은 CSS(원래 항목 값은 오지 않는다). 그리기는 components/rich/ListView.tsx */
   | ListMessage
   | WebMessage;
