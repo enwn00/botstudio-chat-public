@@ -25,7 +25,7 @@ export type ViewMessage =
   /** source 는 대표 근거, sources 는 답이 인용한 근거 전부(문서로 답했을 때) */
   | { index: number; type: 'bot'; text: string; source?: string; sources?: string[]; replies?: string[]; links?: { label: string; url: string }[] }
   | { index: number; type: 'notice'; text: string }
-  | { index: number; type: 'form'; title: string; desc: string; fields: FieldSpec[]; values: Record<string, string>; errors: Record<string, string>; verify: Record<string, { sent: boolean; ok: boolean; testCode?: string }>; done: boolean; abandoned: boolean }
+  | { index: number; type: 'form'; title: string; desc: string; fields: FieldSpec[]; values: Record<string, string>; errors: Record<string, string>; verify: Record<string, { sent: boolean; ok: boolean; testCode?: string }>; done: boolean; abandoned: boolean; fixed?: Record<string, boolean> }
   /** 목록 — 관리자가 정한 틀로 그린 카드와 범위를 묶은 CSS(원래 항목 값은 오지 않는다). 그리기는 components/rich/ListView.tsx */
   | ListMessage
   | WebMessage;

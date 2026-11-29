@@ -7,6 +7,7 @@ import { ApiError, fetchBot, sendInput, startSession, type BotInfo, type FieldSp
 import { BotFace, Icon } from './icons';
 import { ListView } from './rich/ListView';
 import { WebView } from './rich/WebView';
+import { visibleOf } from '@/lib/cond';
 
 type FormMessage = Extract<ViewMessage, { type: 'form' }>;
 /** 기다리는 입력 폼에 고객이 치고 있는 값. key 가 달라지면(다른 폼이 오면) 비운다 */
@@ -21,12 +22,11 @@ const FIELD_HINTS: Record<string, string> = { bizno: '숫자 10자리', date: '�
 /** 스킨 글자 크기의 배율 — 목록 · 웹 콘텐츠 안의 관리자 CSS 글자 크기에 곱한다(채팅창 글자 15px 기준) */
 const FONT_SCALE: Record<string, number> = { sm: 14 / 15, md: 1, lg: 16.5 / 15 };
 const formKey = (m: FormMessage) => m.title + '|' + m.fields.map((f) => f.key).join(',');
-/** 「앞 항목이 ○○일 때만 보인다」 — 치는 동안은 화면에서 판단하고, 낼 때 서버가 다시 본다 */
-const visible = (f: FieldSpec, values: Record<string, string>) => {
-  if (!f.visible || !f.visible.target) return true;
-  const v = values[f.visible.target] || '';
-  return f.visible.op === 'ne' ? v !== f.visible.value : f.visible.op === 'eq' ? v === f.visible.value : true;
-};
+/**
+ * 「앞 항목이 ○○일 때만 보인다」 — 치는 동안은 화면에서 판단하고, 낼 때 서버가 다시 본다. 서버와 같은 함수(lib/cond.ts visibleOf)를 쓰고,
+ * 대화 변수를 보는 조건은 서버가 판정해 보낸 값(fixed)을 쓴다 — 화면과 서버의 판정이 어긋나지 않게
+ */
+const visible = (f: FieldSpec, values: Record<string, string>, fixed?: Record<string, boolean>) => visibleOf(f, values, {}, fixed);
 
 export default function ChatApp({ botId }: { botId: string }) {
   const [info, setInfo] = useState<BotInfo | null>(null);
@@ -180,7 +180,7 @@ function FormCard({ m, waiting, draft, setDraft, edited, markEdited, busy, send 
     <div className="card form">
       <b className="ct">{m.title}</b>
       {m.desc && <p className="cd">{m.desc}</p>}
-      {m.fields.filter((f) => visible(f, values)).map((f) => {
+      {m.fields.filter((f) => visible(f, values, m.fixed)).map((f) => {
         const v = values[f.key] || '', vs = m.verify[f.key] || { sent: false, ok: false };
         return (
           <div key={f.key} className="field">
