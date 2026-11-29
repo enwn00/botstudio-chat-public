@@ -129,7 +129,7 @@ export default function ChatApp({ botId }: { botId: string }) {
           return (
             <div key={m.index} className="row bot">
               <BotFace size={34} />
-              <div className="bubble">{m.text}{(m.sources?.length || m.source) && <span className="src">근거 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}</div>
+              <div className="bubble">{m.text}{(m.sources?.length || m.source) && <span className="src">참고 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}</div>
               {m.links && m.links.length > 0 && <div className="links">{m.links.filter((l) => /^https?:\/\//.test(l.url)).map((l) => <a key={l.url + l.label} className="lbtn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}<Icon name="chevron" size={16} /></a>)}</div>}
               {m.replies && <div className="replies">{m.replies.map((r) => <button key={r} type="button" className="obtn" disabled={busy} onClick={() => void send({ type: 'choice', label: r })}>{r}</button>)}</div>}
             </div>
@@ -138,7 +138,7 @@ export default function ChatApp({ botId }: { botId: string }) {
         {/* 문서로 답할 때는 언어 모델이 답을 만드느라 몇 초 걸릴 수 있다 */}
         {busy && <div className="row bot" aria-live="polite"><BotFace size={34} /><div className="bubble waiting">답을 찾고 있어요…</div></div>}
         {/* 시나리오를 끝까지 마쳤을 때만 알린다 — 문서 답 · 간편 답변처럼 한 번 답하고 만 것에는 띄우지 않는다. 상담사에게 넘겼으면 「마쳤어요」가 아니라 넘겼다고 알린다 */}
-        {(view.closed ?? view.ended) && <p className="sysline">{view.handoff ? '상담사에게 연결을 요청했어요. 더 궁금한 점은 아래에 입력해 주세요.' : '대화를 마쳤어요. 더 궁금한 점이 있으면 아래에 입력해 주세요.'}</p>}
+        {(view.closed ?? view.ended) && <p className="sysline">{view.handoff ? '상담사에게 연결해 드렸어요. 잠시만 기다려 주세요.' : '더 궁금하신 점이 있으면 편하게 물어봐 주세요.'}</p>}
         {notice && <p className="sysline err" role="alert">{notice}</p>}
       </div>
       <div className="dock">
