@@ -10,6 +10,7 @@ import { WebView } from './rich/WebView';
 
 type FormMessage = Extract<ViewMessage, { type: 'form' }>;
 import { FormView } from './form/FormView';
+import { createQueue } from './form/remote';
 /** 기다리는 입력 폼에 고객이 치고 있는 값. key 가 달라지면(다른 폼이 오면) 비운다 */
 interface Draft { key: string; values: Record<string, string>; codes: Record<string, string> }
 
@@ -37,11 +38,15 @@ export default function ChatApp({ botId }: { botId: string }) {
   const [today] = useState(() => dateChip(new Date()));
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // 같은 대화에 입력을 한 번에 하나씩 보낸다(보기 조회 · 낸 값 · 나가기 · 말). 받은 응답이 보낼 때의 대화에 대한 것인지는 live 로 견준다
+  const [queue] = useState(createQueue);
+  const live = useRef<{ id: string; view: View } | null>(null);
+  const show = (next: { id: string; view: View }) => { live.current = next; setSession(next); };
 
   useEffect(() => {
     let alive = true;
     Promise.all([fetchBot(botId), startSession(botId)])
-      .then(([bot, started]) => { if (alive) { setInfo(bot); setSession({ id: started.sessionId, view: started }); } })
+      .then(([bot, started]) => { if (alive) { setInfo(bot); const first = { id: started.sessionId, view: started }; live.current = first; setSession(first); } })
       .catch((e: unknown) => { if (alive) setError(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); });
     return () => { alive = false; };
   }, [botId]);
@@ -60,8 +65,9 @@ export default function ChatApp({ botId }: { botId: string }) {
     setBusy(true); setNotice('');
     if (input.type === 'text' || input.type === 'choice') setStamps((prev) => [...prev, clock()]);
     try {
-      const next = await sendInput(session.id, input);
-      setSession({ id: session.id, view: next });
+      // 보기 조회가 오가는 중이면 그것이 끝난 뒤 보낸다(같은 대화의 동시 입력은 409)
+      const next = await queue.run(() => sendInput(session.id, input));
+      show({ id: session.id, view: next });
       // 새로 받은 오류는 다시 보여 준다(폼을 냈으면 전부, 인증이면 그 항목만)
       if (input.type === 'form') setEdited({});
       else if (input.type === 'send_code' || input.type === 'check_code') setEdited((prev) => ({ ...prev, [input.field]: false }));
@@ -74,11 +80,23 @@ export default function ChatApp({ botId }: { botId: string }) {
     }
     setBusy(false);
   };
+  /**
+   * 입력 폼 API 항목의 보기를 부른다 — 화면 전체 「답을 찾고 있어요…」(busy)는 띄우지 않고 그 항목 자리만 바뀐다.
+   * 줄을 기다리는 사이 대화가 바뀌었거나(다른 입력의 응답) 폼을 기다리지 않게 됐으면 보내지 않고, 응답이 오는 사이 바뀌었으면 버린다
+   */
+  const loadOptions = (field: string, values: Record<string, string>) => queue.run(async () => {
+    const base = live.current;
+    if (!base || base.view.wait?.type !== 'form') return false;
+    const next = await sendInput(base.id, { type: 'form_options', field, values });
+    if (live.current !== base) return false;
+    show({ id: base.id, view: next });
+    return true;
+  });
   const say = (text: string) => { setMenuOpen(false); if (text.trim()) void send({ type: 'text', text }); };
   const restart = async () => {
     if (busy) return;
     setBusy(true); setNotice('');
-    try { const started = await startSession(botId); setSession({ id: started.sessionId, view: started }); setStamps([]); setDraft({ key: '', values: {}, codes: {} }); setEdited({}); setMenuOpen(false); }
+    try { const started = await startSession(botId); show({ id: started.sessionId, view: started }); setStamps([]); setDraft({ key: '', values: {}, codes: {} }); setEdited({}); setMenuOpen(false); }
     catch (e) { setNotice(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); }
     setBusy(false);
   };
@@ -118,7 +136,7 @@ export default function ChatApp({ botId }: { botId: string }) {
           if (m.type === 'form') {
             const markEdited = (key: string) => setEdited((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
             return (
-              <FormView key={m.index} m={m} active={m === waitingForm} busy={busy} edited={edited} send={send}
+              <FormView key={m.index} m={m} active={m === waitingForm} busy={busy} edited={edited} send={send} loadOptions={loadOptions}
                 values={active.values} codes={active.codes}
                 onValue={(key, v) => { markEdited(key); setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), values: { ...(d.key === active.key ? d.values : active.values), [key]: v } })); }}
                 onCode={(key, c) => setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), codes: { ...(d.key === active.key ? d.codes : {}), [key]: c } }))} />
