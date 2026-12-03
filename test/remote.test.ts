@@ -1,0 +1,79 @@
+// 입력 폼의 「API 로 불러오는 보기」 판정(components/form/remote.ts) — 언제 부르고, 받은 결과를 어떻게 그리고, 어떤 값을 지우는가.
+// 관리자 화면에 같은 사본이 있다. 보기를 실제로 부르는 것은 실행 서비스다.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { FormFieldView } from '@/components/form/FormView';
+import { createQueue, descendantsOf, missingInput, remoteShow, remoteSig, remoteValues, staleRemoteValues, type RemoteView } from '@/components/form/remote';
+import { sendInput } from '@/lib/api';
+
+const region: FormFieldView = { key: 'region', label: '지역', type: 'select', remote: true, remoteInputs: [] };
+const branch: FormFieldView = { key: 'branch', label: '쓸 지점', type: 'select', parent: 'region', remote: true, remoteInputs: ['region'], emptyText: '이 지역에는 지점이 없어요.' };
+const room: FormFieldView = { key: 'room', label: '방', type: 'radio', parent: 'branch', choices: [{ value: 'A', label: 'A', parent: 'GN' }] };
+const fields = [region, branch, room];
+const msg = (remote: Record<string, RemoteView>) => ({ fields, remote });
+
+test('쓰는 항목이 비었으면 부르지 않고 「먼저 …」 — 상위 항목이면 「골라 주세요」, 아니면 「입력해 주세요」', () => {
+  assert.deepEqual(remoteShow(branch, msg({}), {}), { kind: 'wait', text: '먼저 「지역」을 골라 주세요.' });
+  const byName: FormFieldView = { ...branch, parent: undefined, remoteInputs: ['name'] };
+  assert.deepEqual(remoteShow(byName, { fields: [...fields, { key: 'name', label: '이름', type: 'text' }] }, { name: ' ' }), { kind: 'wait', text: '먼저 「이름」을 입력해 주세요.' });
+  assert.equal(missingInput(region, {}), undefined);
+});
+
+test('받은 결과가 없거나 지금 값과 다른 값의 것이면 불러오는 중, 보내지 못한 입력값이면 오류와 다시 시도', () => {
+  assert.deepEqual(remoteShow(region, msg({}), {}), { kind: 'loading' });
+  const old = msg({ branch: { state: 'ok', choices: [{ value: 'GN', label: '강남점' }], for: { region: 'SEOUL' } } });
+  assert.deepEqual(remoteShow(branch, old, { region: 'GYEONGGI' }), { kind: 'loading' });
+  assert.deepEqual(remoteShow(branch, old, { region: 'SEOUL' }), { kind: 'ok', choices: [{ value: 'GN', label: '강남점' }] });
+  const sig = remoteSig(branch, { region: 'GYEONGGI' });
+  assert.equal(remoteShow(branch, old, { region: 'GYEONGGI' }, sig).kind, 'error');
+});
+
+test('서버 상태대로 그린다 — 0건은 항목의 0건 문구, 오류는 서버 문구, 한도를 넘었으면 다시 시도 없음', () => {
+  const v = { region: 'JEJU' };
+  assert.deepEqual(remoteShow(branch, msg({ branch: { state: 'empty', for: v } }), v), { kind: 'empty', text: '이 지역에는 지점이 없어요.' });
+  assert.deepEqual(remoteShow(region, msg({ region: { state: 'empty', for: {} } }), {}), { kind: 'empty', text: '고를 수 있는 항목이 없어요.' });
+  assert.deepEqual(remoteShow(branch, msg({ branch: { state: 'error', text: '목록을 불러오지 못했어요. 다시 시도해 주세요.', for: v } }), v), { kind: 'error', text: '목록을 불러오지 못했어요. 다시 시도해 주세요.', retry: true });
+  assert.equal((remoteShow(branch, msg({ branch: { state: 'error', text: '지금은…', for: v, retry: false } }), v) as { retry: boolean }).retry, false);
+  assert.deepEqual(remoteShow(branch, msg({ branch: { state: 'wait', text: '먼저 「지역」을 골라 주세요.', for: v } }), v), { kind: 'wait', text: '먼저 「지역」을 골라 주세요.' });
+});
+
+test('새 목록에 없는 값 · 0건 항목의 값은 지운다 — 낡은 결과로는 지우지 않는다', () => {
+  const ok = msg({ branch: { state: 'ok', choices: [{ value: 'PG', label: '판교점' }], for: { region: 'GYEONGGI' } } });
+  assert.deepEqual(staleRemoteValues(fields, ok, { region: 'GYEONGGI', branch: 'GN' }), ['branch']);
+  assert.deepEqual(staleRemoteValues(fields, ok, { region: 'GYEONGGI', branch: 'PG' }), []);
+  assert.deepEqual(staleRemoteValues(fields, ok, { region: 'SEOUL', branch: 'GN' }), []);
+  assert.deepEqual(staleRemoteValues(fields, msg({ region: { state: 'empty', for: {} } }), { region: 'SEOUL' }), ['region']);
+  assert.deepEqual(descendantsOf(fields, 'region'), ['branch', 'room']);
+});
+
+test('조회에는 그 항목이 쓰는 이 폼 항목 값만 넘기고, 같은 입력값이면 열쇠가 같다', () => {
+  assert.deepEqual(remoteValues(branch, { region: 'SEOUL', branch: 'GN', secret: 'x' }), { region: 'SEOUL' });
+  assert.equal(remoteSig(branch, { region: 'SEOUL', branch: 'GN' }), remoteSig(branch, { region: 'SEOUL' }));
+  assert.notEqual(remoteSig(branch, { region: 'SEOUL' }), remoteSig(branch, { region: 'JEJU' }));
+});
+
+test('입력 줄은 한 번에 하나씩 — 앞의 일이 끝나야 다음 일을 보내고, 앞이 실패해도 다음은 보낸다', async () => {
+  const q = createQueue();
+  const log: string[] = [];
+  let release!: () => void;
+  const first = q.run(() => new Promise<void>((ok) => { log.push('1 시작'); release = () => { log.push('1 끝'); ok(); }; }));
+  const second = q.run(async () => { log.push('2 시작'); throw new Error('실패'); });
+  const third = q.run(async () => { log.push('3 시작'); return 3; });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(log, ['1 시작']);
+  release();
+  await first;
+  await assert.rejects(second);
+  assert.equal(await third, 3);
+  assert.deepEqual(log, ['1 시작', '1 끝', '2 시작', '3 시작']);
+});
+
+test('보기 조회는 form_options 로 항목과 값만 보낸다', async () => {
+  const realFetch = globalThis.fetch;
+  let body = '';
+  globalThis.fetch = (async (_: string, init?: RequestInit) => { body = String(init?.body); return new Response('{"messages":[],"wait":null,"ended":false}', { status: 200 }); }) as typeof fetch;
+  try {
+    await sendInput('s1', { type: 'form_options', field: 'branch', values: { region: 'SEOUL' } });
+    assert.deepEqual(JSON.parse(body), { type: 'form_options', field: 'branch', values: { region: 'SEOUL' } });
+  } finally { globalThis.fetch = realFetch; }
+});
