@@ -3,7 +3,7 @@
 // 챗봇 페이지(고객 화면). 대화 실행 서비스에 말을 보내고, 받은 메시지를 그린다.
 // 시나리오를 실행하는 코드는 이 화면에 없다. 입력 폼에 치는 값만 보내기 전까지 여기서 들고 있는다.
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, fetchBot, sendInput, startSession, type BotInfo, type Input, type View, type ViewMessage } from '@/lib/api';
+import { ApiError, fetchBot, sendInput, startSession, type BotInfo, type Input, type IntroMenu, type View, type ViewMessage } from '@/lib/api';
 import { BotFace, Icon } from './icons';
 import { ListView } from './rich/ListView';
 import { WebView } from './rich/WebView';
@@ -11,6 +11,7 @@ import { WebView } from './rich/WebView';
 type FormMessage = Extract<ViewMessage, { type: 'form' }>;
 import { FormView } from './form/FormView';
 import { createQueue } from './form/remote';
+import { pickTryItems, waitingText } from '@/lib/firstrun';
 /** 기다리는 입력 폼에 고객이 치고 있는 값. key 가 달라지면(다른 폼이 오면) 비운다 */
 interface Draft { key: string; values: Record<string, string>; codes: Record<string, string> }
 
@@ -130,6 +131,8 @@ export default function ChatApp({ botId }: { botId: string }) {
             )}
           </section>
         )}
+        {/* 처음 온 사람에게 무엇을 해 보면 되는지 — 고객이 처음 말하면 감춘다 */}
+        {!view.messages.some((m) => m.type === 'user') && <TryGuide menus={intro.use ? intro.menus : []} busy={busy} say={say} />}
         {view.messages.map((m) => {
           if (m.type === 'user') { mine++; return <div key={m.index} className="row me">{skin.showTime && stamps[mine] && <span className="time">{stamps[mine]}</span>}<div className="bubble">{m.text}</div></div>; }
           if (m.type === 'notice') return <p key={m.index} className="sysline">{m.text}</p>;
@@ -154,7 +157,7 @@ export default function ChatApp({ botId }: { botId: string }) {
           );
         })}
         {/* 문서로 답할 때는 언어 모델이 답을 만드느라 몇 초 걸릴 수 있다 */}
-        {busy && <div className="row bot" aria-live="polite"><BotFace size={34} /><div className="bubble waiting">답을 찾고 있어요…</div></div>}
+        {busy && <Waiting />}
         {/* 시나리오를 끝까지 마쳤을 때만 알린다 — 문서 답 · 간편 답변처럼 한 번 답하고 만 것에는 띄우지 않는다. 상담사에게 넘겼으면 「마쳤어요」가 아니라 넘겼다고 알린다 */}
         {(view.closed ?? view.ended) && <p className="sysline">{view.handoff ? '상담사에게 연결해 드렸어요. 잠시만 기다려 주세요.' : '더 궁금하신 점이 있으면 편하게 물어봐 주세요.'}</p>}
         {notice && <p className="sysline err" role="alert">{notice}</p>}
@@ -178,6 +181,35 @@ export default function ChatApp({ botId }: { botId: string }) {
         </form>
       </div>
     </Shell>
+  );
+}
+
+/** 첫 화면 둘러보기 — 대화 흐름 · 문서 답 · 하던 일로 돌아오기를 한 번씩 해 보게 한다. 예는 봇의 시작 메뉴에서 고른다 */
+function TryGuide({ menus, busy, say }: { menus: IntroMenu[]; busy: boolean; say: (text: string) => void }) {
+  const { flow, question } = pickTryItems(menus);
+  const chip = (m: IntroMenu) => <button type="button" className="trychip" disabled={busy} onClick={() => say(m.say)}>{m.say}</button>;
+  return (
+    <section className="tryguide" aria-label="이렇게 해 보세요">
+      <p className="tg-title">처음이라면 이렇게 해 보세요</p>
+      <ol>
+        <li><b>메뉴로 시작하기</b><span>단계별로 물어보며 신청까지 도와드려요.</span>{flow && chip(flow)}</li>
+        <li><b>그냥 물어보기</b><span>등록된 안내 문서에서 찾아 근거와 함께 답해요.</span>{question && chip(question)}</li>
+        <li><b>입력하다가 딴 질문하기</b><span>{flow ? `「${flow.label}」 입력 중에` : '입력 중에'} 궁금한 걸 물어보면, 답한 뒤 하던 입력으로 돌아와요.</span></li>
+      </ol>
+    </section>
+  );
+}
+
+/** 답을 기다리는 동안의 말풍선 — 몇 초가 지나면 문구가 바뀌고 지난 초를 보여 준다 */
+function Waiting() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => { const started = Date.now(); const t = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000); return () => clearInterval(t); }, []);
+  const { text, detail } = waitingText(seconds);
+  return (
+    <div className="row bot" role="status" aria-live="polite">
+      <BotFace size={34} />
+      <div className="bubble waiting"><span className="dots" aria-hidden="true"><i /><i /><i /></span>{text}{detail && <small className="elapsed">{detail}</small>}</div>
+    </div>
   );
 }
 
