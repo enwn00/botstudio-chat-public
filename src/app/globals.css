@@ -50,9 +50,27 @@ p { margin: 0; }
 .row.bot { gap: 6px; justify-items: start; }
 .row.bot .bubble { width: 100%; padding: 14px 18px; border-radius: var(--radius); background: var(--bot-bg); color: var(--bot-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
 .demo-notice { position: sticky; top: 0; z-index: 2; margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: #FFF4D6; color: #5C4300; border: 1px solid #F0D58A; font-size: 13px; line-height: 1.45; }
-.row.bot .bubble.waiting { color: var(--sub); animation: waiting 1.2s ease-in-out infinite; }
-@keyframes waiting { 50% { opacity: .45; } }
-@media (prefers-reduced-motion: reduce) { .row.bot .bubble.waiting { animation: none; } }
+/* 답 기다림 — 점 세 개가 차례로 뛰고, 몇 초 지나면 문구가 바뀌며 지난 초가 붙는다 */
+.row.bot .bubble.waiting { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; color: var(--sub); white-space: normal; }
+.waiting .dots { display: inline-flex; gap: 4px; }
+.waiting .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); animation: waiting 1.2s ease-in-out infinite; }
+.waiting .dots i:nth-child(2) { animation-delay: .2s; }
+.waiting .dots i:nth-child(3) { animation-delay: .4s; }
+.waiting .elapsed { margin-left: auto; color: var(--faint); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+@keyframes waiting { 0%, 80%, 100% { opacity: .3; transform: none; } 40% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .waiting .dots i { animation: none; opacity: .6; } }
+
+/* 첫 화면 둘러보기 — 고객이 처음 말하기 전까지만 보인다 */
+.tryguide { display: grid; gap: 8px; padding: 12px 14px; border: 1px dashed color-mix(in srgb, var(--brand) 45%, var(--line)); border-radius: var(--radius); background: color-mix(in srgb, var(--brand) 4%, var(--sheet-bg)); }
+.tryguide .tg-title { font-size: 14px; font-weight: 700; color: var(--brand); }
+.tryguide ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.tryguide li { font-size: 14px; }
+.tryguide li b, .tryguide li span { display: block; }
+.tryguide li .trychip { display: block; }
+.tryguide li::marker { color: var(--brand); font-weight: 700; }
+.tryguide li span { margin-top: 2px; color: var(--sub); font-size: 13.5px; line-height: 1.5; }
+.trychip { margin-top: 3px; max-width: 100%; min-height: 34px; padding: 4px 12px; border: 1px solid var(--brand); border-radius: 999px; background: var(--sheet-bg); color: var(--brand); font-size: 13.5px; text-align: left; }
+.trychip:not(:disabled):hover { background: var(--brand); color: #fff; }
 .row.bot .src { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgb(22 25 29 / 10%); color: var(--sub); font-size: 13px; }
 .replies { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 2px; }
 .sysline { justify-self: center; text-align: center; color: var(--sub); font-size: 13px; padding: 2px 10px; }
