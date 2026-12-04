@@ -2,6 +2,13 @@
 
 [![CI](https://github.com/enwn00/botstudio-chat-public/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/enwn00/botstudio-chat-public/actions/workflows/check.yml)
 
+> **전체에서 맡는 일**
+> - 봇 스튜디오(시나리오 + 문서 답 챗봇을 만드는 도구)에서 **챗봇 페이지**(고객 화면)를 맡습니다.
+> - 대화 실행 서비스(`botstudio-runtime`)의 대화 API 만 부르고, 받은 메시지 · 입력 폼 · 목록을 그립니다.
+> - 시나리오를 실행하는 코드는 이 화면에 없습니다.
+>
+> 전체 구조 · 띄우는 법 · 잰 값은 [botstudio-docker README](https://github.com/enwn00/botstudio-docker-public#readme)에 있습니다.
+
 봇 스튜디오의 챗봇 페이지(고객 화면)입니다. 고객이 주소로 들어와 봇과 대화합니다. 관리자 기능은 하나도 없습니다.
 
 - Next.js 16(App Router) · React 19 · TypeScript
