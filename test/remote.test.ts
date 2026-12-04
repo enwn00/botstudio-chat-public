@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { FormFieldView } from '@/components/form/FormView';
-import { createQueue, descendantsOf, missingInput, remoteShow, remoteSig, remoteValues, staleRemoteValues, type RemoteView } from '@/components/form/remote';
+import { BUSY, createQueue, descendantsOf, missingInput, remoteShow, remoteSig, remoteValues, staleRemoteValues, type RemoteView } from '@/components/form/remote';
 import { sendInput } from '@/lib/api';
 
 const region: FormFieldView = { key: 'region', label: '지역', type: 'select', remote: true, remoteInputs: [] };
@@ -26,6 +26,18 @@ test('받은 결과가 없거나 지금 값과 다른 값의 것이면 불러오
   assert.deepEqual(remoteShow(branch, old, { region: 'SEOUL' }), { kind: 'ok', choices: [{ value: 'GN', label: '강남점' }] });
   const sig = remoteSig(branch, { region: 'GYEONGGI' });
   assert.equal(remoteShow(branch, old, { region: 'GYEONGGI' }, sig).kind, 'error');
+});
+
+test('요청 한도(429)로 못 보낸 입력값은 「잠시 뒤」 문구와 다시 시도 — 일반 오류 문구와 다르다', () => {
+  const old = msg({});
+  const sig = remoteSig(branch, { region: 'SEOUL' });
+  const busy = remoteShow(branch, old, { region: 'SEOUL' }, BUSY + sig);
+  assert.equal(busy.kind, 'error');
+  assert.ok(busy.kind === 'error' && busy.retry && busy.text.includes('조금 뒤에'));
+  const plain = remoteShow(branch, old, { region: 'SEOUL' }, sig);
+  assert.ok(plain.kind === 'error' && busy.kind === 'error' && plain.text !== busy.text);
+  // 다른 입력값의 429 표시는 지금 값에 쓰지 않는다
+  assert.deepEqual(remoteShow(branch, old, { region: 'GYEONGGI' }, BUSY + sig), { kind: 'loading' });
 });
 
 test('서버 상태대로 그린다 — 0건은 항목의 0건 문구, 오류는 서버 문구, 한도를 넘었으면 다시 시도 없음', () => {
