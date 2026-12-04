@@ -1,5 +1,7 @@
 # botstudio-chat
 
+[![CI](https://github.com/enwn00/botstudio-chat-public/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/enwn00/botstudio-chat-public/actions/workflows/check.yml)
+
 봇 스튜디오의 챗봇 페이지(고객 화면)입니다. 고객이 주소로 들어와 봇과 대화합니다. 관리자 기능은 하나도 없습니다.
 
 - Next.js 16(App Router) · React 19 · TypeScript
