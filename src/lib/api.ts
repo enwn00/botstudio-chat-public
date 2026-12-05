@@ -47,6 +47,8 @@ export type Input =
   | { type: 'text'; text: string }
   | { type: 'choice'; label: string }
   | { type: 'form'; values: Record<string, string> }
+  /** 단계형 폼의 [다음] — 그 단계만 검사하고 다음 단계로(변수는 저장하지 않음). values 는 폼 전체 값 */
+  | { type: 'form_step'; step: number; values: Record<string, string> }
   | { type: 'form_exit' }
   | { type: 'send_code'; field: string; phone: string }
   | { type: 'check_code'; field: string; code: string }
