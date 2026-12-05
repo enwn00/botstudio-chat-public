@@ -116,6 +116,15 @@ export default function ChatApp({ botId }: { botId: string }) {
     show({ id: base.id, view: next });
     return true;
   });
+  /** 주소 찾기 — 보기 조회와 같은 줄로 보내고, 그 사이 대화가 바뀌었으면 버린다 */
+  const searchAddress = (field: string, query: string) => queue.run(async () => {
+    const base = live.current;
+    if (!base || base.view.wait?.type !== 'form') return false;
+    const next = await sendInput(base.id, { type: 'form_address', field, query });
+    if (live.current !== base) return false;
+    show({ id: base.id, view: next });
+    return true;
+  });
   const say = (text: string) => { setMenuOpen(false); if (text.trim()) void send({ type: 'text', text }); };
   const restart = async () => {
     if (busy) return;
@@ -162,7 +171,7 @@ export default function ChatApp({ botId }: { botId: string }) {
           if (m.type === 'form') {
             const markEdited = (key: string) => setEdited((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
             return (
-              <FormView key={m.index} m={m} active={m === waitingForm} busy={busy} edited={edited} send={send} loadOptions={loadOptions} autoKey={`${session.id}:${m.index}`}
+              <FormView key={m.index} m={m} active={m === waitingForm} busy={busy} edited={edited} send={send} loadOptions={loadOptions} searchAddress={searchAddress} autoKey={`${session.id}:${m.index}`}
                 values={active.values} codes={active.codes}
                 onValue={(key, v) => { markEdited(key); setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), values: { ...(d.key === active.key ? d.values : active.values), [key]: v } })); }}
                 onCode={(key, c) => setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), codes: { ...(d.key === active.key ? d.codes : {}), [key]: c } }))} />

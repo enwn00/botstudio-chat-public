@@ -52,6 +52,8 @@ export type Input =
   | { type: 'check_code'; field: string; code: string }
   /** 입력 폼의 API 항목 보기를 부른다 — values 는 그 항목이 쓰는 이 폼 항목 값(remoteInputs). 폼 값은 바뀌지 않는다 */
   | { type: 'form_options'; field: string; values: Record<string, string> }
+  /** 입력 폼 주소 항목의 주소 찾기 — 조회만(폼 값 · 변수는 바뀌지 않음). 검색어는 서버가 남기지 않는다 */
+  | { type: 'form_address'; field: string; query: string }
   | { type: 'pick'; index: number };
 
 /** 서버가 거절했다. status 409 는 「지금은 받을 수 없는 입력」, 404 는 없는 봇 · 끊긴 대화 */
