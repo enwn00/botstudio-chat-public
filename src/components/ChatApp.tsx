@@ -12,6 +12,7 @@ type FormMessage = Extract<ViewMessage, { type: 'form' }>;
 import { FormView } from './form/FormView';
 import { createQueue } from './form/remote';
 import { pickTryItems, waitingText } from '@/lib/firstrun';
+import { fitHint } from '@/lib/hint';
 /** 기다리는 입력 폼에 고객이 치고 있는 값. key 가 달라지면(다른 폼이 오면) 비운다 */
 interface Draft { key: string; values: Record<string, string>; codes: Record<string, string> }
 
@@ -23,6 +24,27 @@ const clock = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d
 /** 스킨 글자 크기의 배율 — 목록 · 웹 콘텐츠 안의 관리자 CSS 글자 크기에 곱한다(채팅창 글자 15px 기준) */
 const FONT_SCALE: Record<string, number> = { sm: 14 / 15, md: 1, lg: 16.5 / 15 };
 const formKey = (m: FormMessage) => m.title + '|' + m.fields.map((f) => f.key).join(',');
+
+/** 입력 칸 폭에 맞는 안내 문구 — 칸보다 길면 짧은 문구(280px 같은 좁은 화면). 칸 크기가 바뀔 때마다 다시 잰다 */
+function useFitHint(ref: React.RefObject<HTMLInputElement | null>, text: string): string {
+  const [hint, setHint] = useState(text);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ctx = document.createElement('canvas').getContext('2d');
+    const update = () => {
+      const cs = getComputedStyle(el);
+      const width = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (ctx) ctx.font = cs.font;
+      setHint(fitHint(text, width, (s) => (ctx ? ctx.measureText(s).width : 0)));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref, text]);
+  return hint;
+}
 
 export default function ChatApp({ botId }: { botId: string }) {
   const [info, setInfo] = useState<BotInfo | null>(null);
@@ -53,6 +75,7 @@ export default function ChatApp({ botId }: { botId: string }) {
   }, [botId]);
 
   const count = session ? session.view.messages.length : 0;
+  const hint = useFitHint(inputRef, info?.skin.placeholder ?? '');
   useEffect(() => { const el = scrollRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); }, [count, notice]);
 
   if (error) return <Shell title="챗봇"><div className="state"><Icon name="alert" size={28} /><p>{error}</p><button className="obtn" onClick={() => location.reload()}>다시 시도</button></div></Shell>;
@@ -176,7 +199,7 @@ export default function ChatApp({ botId }: { botId: string }) {
         </div>
         <form className="inputbar" onSubmit={(e) => { e.preventDefault(); const el = inputRef.current; if (!el || !el.value.trim() || busy) return; const v = el.value; el.value = ''; say(v); el.focus(); }}>
           <button type="button" className="menubtn" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? '메뉴 닫기' : '메뉴 보기'} aria-expanded={menuOpen} aria-controls="quick-menu"><Icon name="menu" size={22} /><span>메뉴</span></button>
-          <input ref={inputRef} placeholder={skin.placeholder} aria-label="메시지" autoComplete="off" enterKeyHint="send" maxLength={500} />
+          <input ref={inputRef} placeholder={hint} aria-label="메시지" autoComplete="off" enterKeyHint="send" maxLength={500} />
           <button type="submit" className="send" aria-label="보내기" disabled={busy}><Icon name="send" size={22} /></button>
         </form>
       </div>
