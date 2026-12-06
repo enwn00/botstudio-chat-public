@@ -11,6 +11,7 @@ import { WebView } from './rich/WebView';
 type FormMessage = Extract<ViewMessage, { type: 'form' }>;
 import { FormView } from './form/FormView';
 import { createQueue } from './form/remote';
+import { editedAfter } from '@/lib/edited';
 import { pickTryItems, waitingText } from '@/lib/firstrun';
 import { fitHint } from '@/lib/hint';
 /** 기다리는 입력 폼에 고객이 치고 있는 값. key 가 달라지면(다른 폼이 오면) 비운다 */
@@ -92,9 +93,8 @@ export default function ChatApp({ botId }: { botId: string }) {
       // 보기 조회가 오가는 중이면 그것이 끝난 뒤 보낸다(같은 대화의 동시 입력은 409)
       const next = await queue.run(() => sendInput(session.id, input));
       show({ id: session.id, view: next });
-      // 새로 받은 오류는 다시 보여 준다(폼을 냈으면 전부, 인증이면 그 항목만)
-      if (input.type === 'form') setEdited({});
-      else if (input.type === 'send_code' || input.type === 'check_code') setEdited((prev) => ({ ...prev, [input.field]: false }));
+      // 새로 받은 오류는 다시 보여 준다(폼 · 단계 [다음]이면 전부, 인증이면 그 항목만)
+      setEdited((prev) => editedAfter(input, prev));
       // 폼을 내거나 고르면 고객의 말이 한 줄 더 생긴다 — 그 시각도 남긴다
       setStamps((prev) => { const mine = next.messages.filter((m) => m.type === 'user').length; return prev.length < mine ? [...prev, ...Array<string>(mine - prev.length).fill(clock())] : prev.slice(0, mine); });
     } catch (e) {
