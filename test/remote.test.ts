@@ -89,3 +89,38 @@ test('보기 조회는 form_options 로 항목과 값만 보낸다', async () =>
     assert.deepEqual(JSON.parse(body), { type: 'form_options', field: 'branch', values: { region: 'SEOUL' } });
   } finally { globalThis.fetch = realFetch; }
 });
+
+test('API 날짜: YYYY-MM-DD 만 겹침 없이 차례대로, 처음 달은 고른 값 → 오늘 이후 첫 날 → 첫 날', async () => {
+  const { apiDates, dateBounds } = await import('@/components/form/remote');
+  const dates = apiDates([{ value: '2026-12-20', label: '' }, { value: '2026-11-30', label: '' }, { value: '2026-12-20', label: '' }, { value: '12/25', label: '' }, { value: '2027-01-04', label: '' }]);
+  assert.deepEqual(dates, ['2026-11-30', '2026-12-20', '2027-01-04']);
+  assert.deepEqual(dateBounds(dates, '2026-12-05'), { start: '2026-12', min: '2026-11', max: '2027-01' }, '오늘 이후 첫 날의 달');
+  assert.equal(dateBounds(dates, '2026-12-05', '2027-01-04')!.start, '2027-01', '고른 값이 목록에 있으면 그 달');
+  assert.equal(dateBounds(dates, '2026-12-05', '2026-12-25')!.start, '2026-12', '목록 밖 값은 보지 않는다');
+  assert.equal(dateBounds(dates, '2027-02-01')!.start, '2026-11', '오늘 이후 날짜가 없으면 첫 날');
+  assert.equal(dateBounds([], '2026-12-05'), null);
+});
+
+test('API 날짜: 상위 값이 바뀌어 새 목록에 없는 날짜면 고른 값을 지운다(미리 채운 값도)', () => {
+  const day: FormFieldView = { key: 'day', label: '날짜', type: 'date', parent: 'branch', remote: true, remoteInputs: ['branch'] };
+  const m = { fields: [day], remote: { day: { state: 'ok' as const, choices: [{ value: '2026-12-08', label: '2026-12-08' }], for: { branch: 'GN' } } } };
+  assert.deepEqual(staleRemoteValues([day], m, { branch: 'GN', day: '2026-12-09' }), ['day']);
+  assert.deepEqual(staleRemoteValues([day], m, { branch: 'GN', day: '2026-12-08' }), []);
+  assert.deepEqual(staleRemoteValues([day], m, { branch: 'SS', day: '2026-12-08' }), [], '새 목록을 받기 전에는 지우지 않는다');
+});
+
+test('주소 찾기: 검색어는 앞뒤 공백을 덜고 2자 미만이면 보내지 않으며 60자까지', async () => {
+  const { addressQuery, ADDRESS_TEXT } = await import('@/components/form/remote');
+  assert.deepEqual(addressQuery(' 가 '), { ok: false, text: ADDRESS_TEXT.short });
+  assert.deepEqual(addressQuery(' 판교로 '), { ok: true, query: '판교로' });
+  const long = addressQuery('가'.repeat(80));
+  assert.ok(long.ok && long.query.length === 60);
+});
+
+test('주소 찾기: 보내는 입력 모양', async () => {
+  const sent: string[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (_u: string | URL | Request, init?: RequestInit) => { sent.push(String(init?.body)); return new Response(JSON.stringify({ messages: [] }), { headers: { 'content-type': 'application/json' } }); }) as typeof fetch;
+  try { await sendInput('s1', { type: 'form_address', field: 'addr', query: '판교로' }); } finally { globalThis.fetch = real; }
+  assert.deepEqual(JSON.parse(sent[0]), { type: 'form_address', field: 'addr', query: '판교로' });
+});
