@@ -139,6 +139,8 @@ export default function ChatApp({ botId }: { botId: string }) {
   // 다른 폼이 오면 치던 값을 비우고, 같은 폼이면(문서로 답한 뒤 다시 내려온 경우 포함) 치던 값을 그대로 둔다
   const active: Draft = waitingForm && draft.key === formKey(waitingForm) ? draft : { key: waitingForm ? formKey(waitingForm) : '', values: waitingForm ? { ...waitingForm.values } : {}, codes: {} };
 
+  // 봇 배경색을 기본값(#F1F3F5)에서 바꾼 스킨만 봇 답을 말풍선으로 — 기본은 말풍선 없는 문서형
+  const bubbled = (skin.botBg || '').toUpperCase() !== '#F1F3F5';
   const vars = { '--brand': skin.brand, '--header-bg': skin.headerBg, '--header-fg': skin.headerFg, '--sheet-bg': skin.sheetBg, '--bot-bg': skin.botBg, '--bot-fg': skin.botFg, '--me-bg': skin.meBg, '--me-fg': skin.meFg, '--radius': skin.radius + 'px', '--fs': ({ sm: 14, md: 15, lg: 16.5 }[skin.fontSize] ?? 15) + 'px' } as React.CSSProperties;
   let mine = -1;
 
@@ -180,7 +182,7 @@ export default function ChatApp({ botId }: { botId: string }) {
           if (m.type === 'web') return <div key={m.index} className="row web"><WebView m={m} autoKey={`${session.id}:${m.index}`} /></div>;
           if (m.type === 'list') return <div key={m.index} className="row list"><ListView m={m} waiting={view.wait?.type === 'list' && view.wait.index === m.index} busy={busy} onPick={(index) => void send({ type: 'pick', index })} fontScale={FONT_SCALE[skin.fontSize] ?? 1} /></div>;
           return (
-            <div key={m.index} className="row bot">
+            <div key={m.index} className={'row bot' + (bubbled ? ' bubbled' : '')}>
               <div className="b-id"><BotFace size={22} /><b>{skin.title || info.name}</b></div>
               <div className="bubble">{m.text}{(m.sources?.length || m.source) && <span className="src">참고 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}</div>
               {m.links && m.links.length > 0 && <div className="links">{m.links.filter((l) => /^https?:\/\//.test(l.url)).map((l) => <a key={l.url + l.label} className="lbtn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}<Icon name="chevron" size={16} /></a>)}</div>}

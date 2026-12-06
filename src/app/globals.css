@@ -53,6 +53,7 @@ p { margin: 0; }
 .row.bot .bubble { width: 100%; padding: 0 2px; line-height: 1.7; background: none; color: var(--bot-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
 .demo-notice { position: sticky; top: 0; z-index: 2; margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: #FFF4D6; color: #5C4300; border: 1px solid #F0D58A; font-size: 13px; line-height: 1.45; }
 /* 답 기다림 — 점 세 개가 차례로 뛰고, 몇 초 지나면 문구가 바뀌며 지난 초가 붙는다 */
+.row.bot.bubbled .bubble { padding: 14px 18px; border-radius: var(--radius); background: var(--bot-bg); line-height: 1.55; }
 .row.bot .bubble.waiting { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; color: var(--sub); white-space: normal; }
 .waiting .dots { display: inline-flex; gap: 4px; }
 .waiting .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); animation: waiting 1.2s ease-in-out infinite; }
