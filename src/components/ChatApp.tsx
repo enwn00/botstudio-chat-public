@@ -162,7 +162,7 @@ export default function ChatApp({ botId }: { botId: string }) {
           if (m.type === 'form') {
             const markEdited = (key: string) => setEdited((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
             return (
-              <FormView key={m.index} m={m} active={m === waitingForm} busy={busy} edited={edited} send={send} loadOptions={loadOptions}
+              <FormView key={m.index} m={m} active={m === waitingForm} busy={busy} edited={edited} send={send} loadOptions={loadOptions} autoKey={`${session.id}:${m.index}`}
                 values={active.values} codes={active.codes}
                 onValue={(key, v) => { markEdited(key); setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), values: { ...(d.key === active.key ? d.values : active.values), [key]: v } })); }}
                 onCode={(key, c) => setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), codes: { ...(d.key === active.key ? d.codes : {}), [key]: c } }))} />
