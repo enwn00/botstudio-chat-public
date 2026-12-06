@@ -181,7 +181,7 @@ export default function ChatApp({ botId }: { botId: string }) {
           if (m.type === 'list') return <div key={m.index} className="row list"><ListView m={m} waiting={view.wait?.type === 'list' && view.wait.index === m.index} busy={busy} onPick={(index) => void send({ type: 'pick', index })} fontScale={FONT_SCALE[skin.fontSize] ?? 1} /></div>;
           return (
             <div key={m.index} className="row bot">
-              <BotFace size={34} />
+              <div className="b-id"><BotFace size={22} /><b>{skin.title || info.name}</b></div>
               <div className="bubble">{m.text}{(m.sources?.length || m.source) && <span className="src">참고 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}</div>
               {m.links && m.links.length > 0 && <div className="links">{m.links.filter((l) => /^https?:\/\//.test(l.url)).map((l) => <a key={l.url + l.label} className="lbtn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}<Icon name="chevron" size={16} /></a>)}</div>}
               {m.replies && <div className="replies">{m.replies.map((r) => <button key={r} type="button" className="obtn" disabled={busy} onClick={() => void send({ type: 'choice', label: r })}>{r}</button>)}</div>}
@@ -241,7 +241,7 @@ function Waiting() {
   const { text, detail } = waitingText(seconds);
   return (
     <div className="row bot" role="status" aria-live="polite">
-      <BotFace size={34} />
+      <div className="b-id"><BotFace size={22} /></div>
       <div className="bubble waiting"><span className="dots" aria-hidden="true"><i /><i /><i /></span>{text}{detail && <small className="elapsed">{detail}</small>}</div>
     </div>
   );
