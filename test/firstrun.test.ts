@@ -1,7 +1,7 @@
 // 첫 화면 안내(lib/firstrun.ts) — 시작 메뉴에서 둘러볼 예를 고르는 규칙과 답 기다림 문구.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pickTryItems, waitingText } from '@/lib/firstrun';
+import { GUIDE_DEFAULTS, guideLines, pickTryItems, waitingText } from '@/lib/firstrun';
 
 const menu = (label: string, say: string) => ({ label, say });
 
@@ -30,4 +30,15 @@ test('답을 오래 기다리면 문구가 바뀌고 지난 초를 보여 준다
   assert.notEqual(waitingText(4).text, waitingText(0).text);
   assert.notEqual(waitingText(12).text, waitingText(5).text);
   assert.equal(waitingText(12).detail, '12초');
+});
+
+const GUIDE_DEFAULTS_LINES = { title: GUIDE_DEFAULTS.title, flow: GUIDE_DEFAULTS.flow, ask: GUIDE_DEFAULTS.ask };
+
+test('안내 카드 문구 — guide 가 없으면 지금까지의 문구, 있으면 적은 그대로 · 비운 줄은 숨김 · 끄거나 세 줄이 비면 카드 숨김', () => {
+  assert.deepEqual(guideLines(undefined, '회의실 예약'), { ...GUIDE_DEFAULTS_LINES, resume: `「회의실 예약」 ${GUIDE_DEFAULTS.resume}` });
+  assert.equal(guideLines(undefined)?.resume, GUIDE_DEFAULTS.resume, '흐름 예가 없으면 앞말을 붙이지 않는다');
+  const custom = guideLines({ use: true, title: '이렇게 써 보세요', flow: '단계별로 물어보며 조회해 드려요.', ask: '', resume: ' 입력 중 질문도 돼요. ' }, '주문 조회');
+  assert.deepEqual(custom, { title: '이렇게 써 보세요', flow: '단계별로 물어보며 조회해 드려요.', ask: '', resume: '입력 중 질문도 돼요.' }, '적은 문구에는 앞말을 붙이지 않는다');
+  assert.equal(guideLines({ ...GUIDE_DEFAULTS, use: false }), null);
+  assert.equal(guideLines({ use: true, title: '제목만', flow: '', ask: ' ', resume: '' }), null);
 });

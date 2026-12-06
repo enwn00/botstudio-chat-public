@@ -3,7 +3,7 @@
 // 챗봇 페이지(고객 화면). 대화 실행 서비스에 말을 보내고, 받은 메시지를 그린다.
 // 시나리오를 실행하는 코드는 이 화면에 없다. 입력 폼에 치는 값만 보내기 전까지 여기서 들고 있는다.
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, fetchBot, sendInput, startSession, type BotInfo, type Input, type IntroMenu, type View, type ViewMessage } from '@/lib/api';
+import { ApiError, fetchBot, sendInput, startSession, type BotInfo, type Input, type IntroGuide, type IntroMenu, type View, type ViewMessage } from '@/lib/api';
 import { BotFace, Icon } from './icons';
 import { ListView } from './rich/ListView';
 import { WebView } from './rich/WebView';
@@ -11,7 +11,7 @@ import { WebView } from './rich/WebView';
 type FormMessage = Extract<ViewMessage, { type: 'form' }>;
 import { FormView } from './form/FormView';
 import { createQueue } from './form/remote';
-import { pickTryItems, waitingText } from '@/lib/firstrun';
+import { guideLines, pickTryItems, waitingText } from '@/lib/firstrun';
 import { fitHint } from '@/lib/hint';
 /** 기다리는 입력 폼에 고객이 치고 있는 값. key 가 달라지면(다른 폼이 오면) 비운다 */
 interface Draft { key: string; values: Record<string, string>; codes: Record<string, string> }
@@ -155,7 +155,7 @@ export default function ChatApp({ botId }: { botId: string }) {
           </section>
         )}
         {/* 처음 온 사람에게 무엇을 해 보면 되는지 — 고객이 처음 말하면 감춘다 */}
-        {!view.messages.some((m) => m.type === 'user') && <TryGuide menus={intro.use ? intro.menus : []} busy={busy} say={say} />}
+        {!view.messages.some((m) => m.type === 'user') && <TryGuide menus={intro.use ? intro.menus : []} guide={intro.guide} busy={busy} say={say} />}
         {view.messages.map((m) => {
           if (m.type === 'user') { mine++; return <div key={m.index} className="row me">{skin.showTime && stamps[mine] && <span className="time">{stamps[mine]}</span>}<div className="bubble">{m.text}</div></div>; }
           if (m.type === 'notice') return <p key={m.index} className="sysline">{m.text}</p>;
@@ -207,17 +207,19 @@ export default function ChatApp({ botId }: { botId: string }) {
   );
 }
 
-/** 첫 화면 둘러보기 — 대화 흐름 · 문서 답 · 하던 일로 돌아오기를 한 번씩 해 보게 한다. 예는 봇의 시작 메뉴에서 고른다 */
-function TryGuide({ menus, busy, say }: { menus: IntroMenu[]; busy: boolean; say: (text: string) => void }) {
+/** 첫 화면 둘러보기 — 대화 흐름 · 문서 답 · 하던 일로 돌아오기를 한 번씩 해 보게 한다. 예는 봇의 시작 메뉴에서 고른다. 문구는 봇 설정(intro.guide)을 따른다 */
+function TryGuide({ menus, guide, busy, say }: { menus: IntroMenu[]; guide?: IntroGuide; busy: boolean; say: (text: string) => void }) {
   const { flow, question } = pickTryItems(menus);
+  const lines = guideLines(guide, flow?.label);
+  if (!lines) return null;
   const chip = (m: IntroMenu) => <button type="button" className="trychip" disabled={busy} onClick={() => say(m.say)}>{m.say}</button>;
   return (
-    <section className="tryguide" aria-label="이렇게 해 보세요">
-      <p className="tg-title">처음이라면 이렇게 해 보세요</p>
+    <section className="tryguide" aria-label={lines.title || '이렇게 해 보세요'}>
+      {lines.title && <p className="tg-title">{lines.title}</p>}
       <ol>
-        <li><b>메뉴로 시작하기</b><span>단계별로 물어보며 신청까지 도와드려요.</span>{flow && chip(flow)}</li>
-        <li><b>그냥 물어보기</b><span>등록된 안내 문서에서 찾아 근거와 함께 답해요.</span>{question && chip(question)}</li>
-        <li><b>입력하다가 딴 질문하기</b><span>{flow ? `「${flow.label}」 입력 중에` : '입력 중에'} 궁금한 걸 물어보면, 답한 뒤 하던 입력으로 돌아와요.</span></li>
+        {lines.flow && <li><b>메뉴로 시작하기</b><span>{lines.flow}</span>{flow && chip(flow)}</li>}
+        {lines.ask && <li><b>그냥 물어보기</b><span>{lines.ask}</span>{question && chip(question)}</li>}
+        {lines.resume && <li><b>입력하다가 딴 질문하기</b><span>{lines.resume}</span></li>}
       </ol>
     </section>
   );
