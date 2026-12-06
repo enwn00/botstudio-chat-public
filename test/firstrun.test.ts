@@ -42,3 +42,9 @@ test('안내 카드 문구 — guide 가 없으면 지금까지의 문구, 있�
   assert.equal(guideLines({ ...GUIDE_DEFAULTS, use: false }), null);
   assert.equal(guideLines({ use: true, title: '제목만', flow: '', ask: ' ', resume: '' }), null);
 });
+
+test('안내 카드 문구 — 서버가 채워 보낸 guide 도 셋째 줄이 기본 문구면 시나리오 메뉴 이름을 붙임', () => {
+  assert.equal(guideLines({ ...GUIDE_DEFAULTS }, '예약')?.resume, `「예약」 ${GUIDE_DEFAULTS.resume}`);
+  assert.equal(guideLines({ ...GUIDE_DEFAULTS, resume: '입력 중 질문도 돼요.' }, '예약')?.resume, '입력 중 질문도 돼요.');
+  assert.equal(guideLines({ ...GUIDE_DEFAULTS })?.resume, GUIDE_DEFAULTS.resume);
+});

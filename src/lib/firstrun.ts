@@ -32,7 +32,7 @@ export interface GuideLines { title: string; flow: string; ask: string; resume: 
 
 /**
  * 안내 카드에 보일 문구 — 숨기면 null. guide 가 없으면 기본 문구이고, 대화 흐름 예가 있으면 셋째 줄 앞에 「○○ 입력 중에」를 붙인다(지금까지의 문구).
- * guide 가 있으면 적은 그대로 쓰고 비운 줄은 빈 문자열(그 줄을 숨김). 세 줄이 모두 비면 카드를 숨긴다
+ * guide 가 있으면 적은 그대로 쓰고(셋째 줄이 기본 문구와 같으면 앞말을 붙임) 비운 줄은 빈 문자열(그 줄을 숨김). 세 줄이 모두 비면 카드를 숨긴다
  */
 export function guideLines(guide: Partial<IntroGuide> | null | undefined, flowLabel?: string): GuideLines | null {
   if (!guide || typeof guide !== 'object') {
@@ -42,6 +42,8 @@ export function guideLines(guide: Partial<IntroGuide> | null | undefined, flowLa
   if (guide.use === false) return null;
   const s = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
   const out = { title: s(guide.title), flow: s(guide.flow), ask: s(guide.ask), resume: s(guide.resume) };
+  // 서버는 guide 를 늘 채워 보낸다 — 셋째 줄이 기본 문구 그대로면 지금처럼 시나리오 메뉴 이름을 앞에 붙인다
+  if (flowLabel && out.resume === GUIDE_DEFAULTS.resume) out.resume = `「${flowLabel}」 ${out.resume}`;
   return out.flow || out.ask || out.resume ? out : null;
 }
 
