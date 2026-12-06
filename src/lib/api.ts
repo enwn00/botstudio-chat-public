@@ -58,6 +58,11 @@ export type Input =
   | { type: 'form_options'; field: string; values: Record<string, string> }
   /** 입력 폼 주소 항목의 주소 찾기 — 조회만(폼 값 · 변수는 바뀌지 않음). 검색어는 서버가 남기지 않는다 */
   | { type: 'form_address'; field: string; query: string }
+  /** 입력 폼 목록 항목의 줄을 고른다 — 고른 줄은 서버가 정한다. values 는 폼 전체 값(누르면 제출 · 다음 단계면 그 값으로 처리) */
+  | { type: 'form_pick'; field: string; index: number; values: Record<string, string> }
+  /** 흉내 본인인증 — 창 열기(거래 시작) · 창의 끝 신호나 닫힘을 알림 */
+  | { type: 'idv_start'; field: string; values?: Record<string, string> }
+  | { type: 'idv_status'; field: string; closed?: boolean }
   | { type: 'pick'; index: number };
 
 /** 서버가 거절했다. status 409 는 「지금은 받을 수 없는 입력」, 404 는 없는 봇 · 끊긴 대화 */

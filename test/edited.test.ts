@@ -10,3 +10,8 @@ test('고친 칸 표시 — 폼 내기 · 단계 [다음]이면 비우고, 인�
   assert.deepEqual(editedAfter({ type: 'check_code', field: 'contact', code: '1' }, prev), { contact: false, name: true });
   assert.equal(editedAfter({ type: 'text', text: '안녕' }, prev), prev);
 });
+
+test('목록 줄을 고르면 전부 다시 보이고, 본인인증은 그 항목만', () => {
+  assert.deepEqual(editedAfter({ type: 'form_pick', field: 'room', index: 0, values: {} }, { a: true }), {});
+  assert.deepEqual(editedAfter({ type: 'idv_status', field: 'me', closed: true }, { a: true, me: true }), { a: true, me: false });
+});

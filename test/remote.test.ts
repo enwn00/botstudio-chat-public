@@ -124,3 +124,10 @@ test('주소 찾기: 보내는 입력 모양', async () => {
   try { await sendInput('s1', { type: 'form_address', field: 'addr', query: '판교로' }); } finally { globalThis.fetch = real; }
   assert.deepEqual(JSON.parse(sent[0]), { type: 'form_address', field: 'addr', query: '판교로' });
 });
+
+test('입력값이 없는 API 는 서버가 「기다림」(for {})을 주면 불러오기로 본다', () => {
+  const wait: RemoteView = { state: 'wait', for: {} };
+  assert.deepEqual(remoteShow(region, msg({ region: wait }), {}), { kind: 'loading' });
+  // 한 번 불렀는데도 그대로면(같은 값으로 실패 표시) 오류와 [다시 시도]
+  assert.equal(remoteShow(region, msg({ region: wait }), {}, remoteSig(region, {})).kind, 'error');
+});
