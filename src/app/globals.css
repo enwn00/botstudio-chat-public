@@ -49,7 +49,7 @@ p { margin: 0; }
 .row.me .bubble { max-width: 300px; padding: 7px 15px; border-radius: 18px 6px 18px 18px; background: var(--me-bg); color: var(--me-fg); font-weight: 600; overflow-wrap: anywhere; }
 .row.bot { gap: 8px; justify-items: start; }
 /* 봇 답은 말풍선 없이 폭 전체(답변 문서형) — 차례마다 이름 줄로 고객 말과 가른다 */
-.b-id { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.b-id { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--bot-fg); }
 .row.bot .bubble { width: 100%; padding: 0 2px; line-height: 1.7; background: none; color: var(--bot-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
 .demo-notice { position: sticky; top: 0; z-index: 2; margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: #FFF4D6; color: #5C4300; border: 1px solid #F0D58A; font-size: 13px; line-height: 1.45; }
 /* 답 기다림 — 점 세 개가 차례로 뛰고, 몇 초 지나면 문구가 바뀌며 지난 초가 붙는다 */
