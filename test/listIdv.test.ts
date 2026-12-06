@@ -52,3 +52,11 @@ test('상태 문구 — 계약 표 그대로, 서버 문구가 있으면 그것'
   assert.equal(idvText({ state: 'open' }), '', '열린 동안의 안내는 [확인] 위에 한 번만');
   assert.equal(idvText({ state: 'done' }), '');
 });
+
+test('빈 틀 카드는 그리지 않는다 — 글자 · 그림 · 버튼이 하나라도 있으면 그린다', async () => {
+  const { isBlank } = await import('@/components/rich/safe');
+  assert.equal(isBlank([]), true);
+  assert.equal(isBlank(['  ', { t: 'div', c: [{ t: 'span', c: [' '] }] }]), true);
+  assert.equal(isBlank([{ t: 'div', c: ['큰 방'] }]), false);
+  assert.equal(isBlank([{ t: 'img', a: { src: '/a.png' } }]), false);
+});
