@@ -78,6 +78,8 @@ export default function ChatApp({ botId }: { botId: string }) {
   /** 서버가 오류를 알려 준 뒤 고객이 다시 손댄 항목 — 그 항목의 지난 오류 문구는 다음에 낼 때까지 숨긴다 */
   const [edited, setEdited] = useState<Record<string, boolean>>({});
   const [menuOpen, setMenuOpen] = useState(false);
+  /** 화면 아래 확인 막대 — 대화를 지우거나 하던 입력을 두고 갈 때 한 번 묻는다 */
+  const [ask, setAsk] = useState<Ask | null>(null);
   const [today] = useState(() => dateChip(new Date()));
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -154,6 +156,12 @@ export default function ChatApp({ botId }: { botId: string }) {
     return true;
   });
   const say = (text: string) => { setMenuOpen(false); if (text.trim()) void send({ type: 'text', text }); };
+  /** [처음으로] — 고객이 한 말이 있으면 지우기 전에 묻는다 */
+  const askRestart = () => {
+    if (!view.messages.some((m) => m.type === 'user')) { void restart(); return; }
+    setMenuOpen(false);
+    setAsk({ text: '지금까지의 대화를 지우고 처음으로 돌아갈까요?', ok: '처음으로', cancel: '대화 계속하기', run: () => void restart() });
+  };
   const restart = async () => {
     if (busy) return;
     setBusy(true); setNotice('');
@@ -173,7 +181,7 @@ export default function ChatApp({ botId }: { botId: string }) {
   let mine = -1;
 
   return (
-    <Shell title={skin.title || info.name} style={vars} onRestart={() => void restart()}>
+    <Shell title={skin.title || info.name} style={vars} onRestart={askRestart}>
       <div className="scroll" ref={scrollRef}>
         {info.notice && <p className="demo-notice" role="note">{info.notice}</p>}
         <div className="datechip">{today}</div>
@@ -226,6 +234,7 @@ export default function ChatApp({ botId }: { botId: string }) {
         {notice && <p className="sysline err" role="alert">{notice}</p>}
       </div>
       <div className="dock">
+        {ask && <AskBar ask={ask} close={() => setAsk(null)} />}
         {menuOpen && (
           <div className="menusheet" id="quick-menu" role="group" aria-label="빠른 메뉴">
             {intro.menus.length > 0
@@ -234,8 +243,8 @@ export default function ChatApp({ botId }: { botId: string }) {
           </div>
         )}
         <div className="quick">
-          <button type="button" className="qbtn brand" disabled={busy} onClick={() => say('상담사 연결해 주세요')}><Icon name="headset" size={16} />상담사 채팅</button>
-          <button type="button" className="qbtn" disabled={busy} onClick={() => void restart()}><Icon name="home" size={16} />처음으로</button>
+          <button type="button" className="qbtn brand" disabled={busy} onClick={() => say('상담사 연결해 주세요')}><Icon name="headset" size={16} />상담사 연결</button>
+          <button type="button" className="qbtn" disabled={busy} onClick={askRestart}><Icon name="home" size={16} />처음으로</button>
         </div>
         <form className="inputbar" onSubmit={(e) => { e.preventDefault(); const el = inputRef.current; if (!el || !el.value.trim() || busy) return; const v = el.value; el.value = ''; say(v); el.focus(); }}>
           <button type="button" className="menubtn" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? '메뉴 닫기' : '메뉴 보기'} aria-expanded={menuOpen} aria-controls="quick-menu"><Icon name="menu" size={22} /><span>메뉴</span></button>
@@ -265,6 +274,20 @@ function TryGuide({ menus, guide, busy, say }: { menus: IntroMenu[]; guide?: Int
   );
 }
 
+/** 확인 막대의 내용 — run 은 [ok]를 눌렀을 때 */
+interface Ask { text: string; ok: string; cancel: string; run: () => void }
+/** 화면 아래 확인 막대 — 열리면 [ok]에 포커스, Esc 는 취소 */
+function AskBar({ ask, close }: { ask: Ask; close: () => void }) {
+  const okRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { okRef.current?.focus(); }, [ask]);
+  return (
+    <div className="askbar" role="alertdialog" aria-label="확인" onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
+      <p>{ask.text}</p>
+      <div><button type="button" className="obtn" onClick={close}>{ask.cancel}</button><button ref={okRef} type="button" className="obtn pri" onClick={() => { close(); ask.run(); }}>{ask.ok}</button></div>
+    </div>
+  );
+}
+
 /** 답을 기다리는 동안의 말풍선 — 몇 초가 지나면 문구가 바뀌고 지난 초를 보여 준다 */
 function Waiting() {
   const [seconds, setSeconds] = useState(0);
@@ -282,7 +305,7 @@ function Shell({ title, style, onRestart, children }: { title: string; style?: R
   return (
     <div className="page cs" style={style}>
       <div className="phone">
-        <header className="band"><span className="word">{title}</span>{onRestart && <button type="button" onClick={onRestart} aria-label="처음부터 다시" title="처음부터 다시"><Icon name="refresh" size={18} /></button>}</header>
+        <header className="band"><span className="word">{title}</span>{onRestart && <button type="button" onClick={onRestart} aria-label="처음으로" title="처음으로"><Icon name="refresh" size={18} /></button>}</header>
         <main className="sheet">{children}</main>
       </div>
     </div>

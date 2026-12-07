@@ -77,3 +77,9 @@ p { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .cs .scroll { scroll-behavior: auto; } .spinner { animation: none; } }
 
 /* 목록 — 틀(세로 · 가로로 넘기기 · 바둑판)은 components/rich/rich.css, 카드 모양은 관리자 CSS. 말풍선 칸에 맞춰 폭을 정한다 */
+
+/* 확인 막대 — 대화를 지우거나 하던 입력을 두고 갈 때 한 번 묻는다 */
+.cs .askbar { margin: 0 0 8px; padding: 10px 12px; border: 1px solid var(--line, #d4d7dc); border-radius: 12px; background: #fff; box-shadow: 0 4px 16px rgb(0 0 0 / .08); }
+.cs .askbar p { margin: 0 0 8px; font-size: 14px; }
+.cs .askbar div { display: flex; justify-content: flex-end; gap: 8px; }
+.cs .askbar .obtn.pri { background: var(--brand); border-color: var(--brand); color: #fff; }
