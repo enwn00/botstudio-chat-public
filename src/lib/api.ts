@@ -25,7 +25,7 @@ import type { FormMessage } from '@/components/form/FormView';
 export type ViewMessage =
   | { index: number; type: 'user'; text: string }
   /** source 는 대표 근거, sources 는 답이 인용한 근거 전부(문서로 답했을 때) */
-  | { index: number; type: 'bot'; text: string; source?: string; sources?: string[]; replies?: string[]; /** 화면이 붙임 — 버려진 · 지난 보기 단추(회색, 누를 수 없음) */ pastReplies?: boolean; links?: { label: string; url: string }[] }
+  | { index: number; type: 'bot'; text: string; source?: string; sources?: string[]; replies?: string[]; /** 다시 불러온 대화의 지난 보기(서버 표시) */ stale?: boolean; suggest?: boolean; /** 화면이 붙임 — 버려진 · 지난 보기 단추(회색, 누를 수 없음) */ pastReplies?: boolean; links?: { label: string; url: string }[] }
   | { index: number; type: 'notice'; text: string }
   /** 입력 폼 — 그리기는 components/form/FormView.tsx(관리자 화면과 같은 사본) */
   | FormMessage
@@ -71,12 +71,12 @@ export class ApiError extends Error {
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
 
-async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, extra: Record<string, string> = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch('/runtime/v1' + path, {
       method, cache: 'no-store',
-      headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...extra },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -89,5 +89,8 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
 
 export const fetchBots = () => call<BotCard[]>('GET', '/bots');
 export const fetchBot = (botId: string) => call<BotInfo>('GET', '/bots/' + encodeURIComponent(botId));
-export const startSession = (botId: string) => call<View & { sessionId: string; release: number }>('POST', `/bots/${encodeURIComponent(botId)}/sessions`, {});
+/** 새 대화 — resumeToken 은 새로 고친 뒤 이 대화를 이어 받을 때만 쓴다(주소 · 콘솔에 남기지 않는다) */
+export const startSession = (botId: string) => call<View & { sessionId: string; release: number; resumeToken?: string }>('POST', `/bots/${encodeURIComponent(botId)}/sessions`, {});
+/** 새로 고친 뒤 대화 이어 받기 — 토큰이 틀리거나 대화가 없거나 오래됐으면 404 */
+export const resumeSession = (sessionId: string, token: string) => call<View & { sessionId: string; release: number }>('GET', `/sessions/${encodeURIComponent(sessionId)}`, undefined, { 'X-Resume-Token': token });
 export const sendInput = (sessionId: string, input: Input) => call<View>('POST', `/sessions/${encodeURIComponent(sessionId)}/input`, input);
