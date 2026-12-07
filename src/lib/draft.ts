@@ -11,3 +11,14 @@ export function mergeServer(draft: Draft, server: Record<string, string>): Draft
   const changed = Object.entries(server).filter(([k, v]) => v !== (draft.base[k] ?? '') && (draft.values[k] ?? '') === (draft.base[k] ?? ''));
   return changed.length ? { ...draft, values: { ...draft.values, ...Object.fromEntries(changed) } } : draft;
 }
+
+/**
+ * 단계 검증이 고쳐 넣은 칸(adjusted) — 고객이 친 값이어도 서버가 고친 값으로 바꾸고, 그 값을 새 기준(base)으로 삼는다.
+ * 기준을 바꿔 두므로 한 번만 바뀌고, 그 뒤 고객이 다시 고치면 그 값이 남는다. 바꿀 것이 없으면 같은 초안을 돌려준다
+ */
+export function applyAdjusted(draft: Draft, server: Record<string, string>, adjusted: readonly string[] | undefined): Draft {
+  const keys = (adjusted ?? []).filter((k) => k in server && server[k] !== (draft.base[k] ?? ''));
+  if (!keys.length) return draft;
+  const fixed = Object.fromEntries(keys.map((k) => [k, server[k]]));
+  return { ...draft, values: { ...draft.values, ...fixed }, base: { ...draft.base, ...fixed } };
+}
