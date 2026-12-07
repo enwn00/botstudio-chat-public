@@ -8,7 +8,7 @@ import { loadResume, saveResume } from '@/lib/resume';
 import { keepPastReplies } from '@/lib/pastReplies';
 import Link from 'next/link';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { ApiError, fetchBot, resumeSession, sendInput, startSession, type BotInfo, type Input, type IntroMenu, type View, type ViewMessage } from '@/lib/api';
+import { ApiError, fetchBot, resumeSession, sendInput, startSession, type BotInfo, type Input, type IntroGuide, type IntroMenu, type View, type ViewMessage } from '@/lib/api';
 import { BotFace, Icon } from './icons';
 import { accentVars } from './rich/accent';
 import { ListView } from './rich/ListView';
@@ -19,12 +19,14 @@ import { FormView } from './form/FormView';
 import { createQueue } from './form/remote';
 import { editedAfter } from '@/lib/edited';
 import { mergeServer, type Draft } from '@/lib/draft';
-import { waitingText } from '@/lib/firstrun';
+import { firstScreen, guideLines, pickTryItems, waitingText } from '@/lib/firstrun';
 import { botTurns } from '@/lib/turns';
 import { fitHint } from '@/lib/hint';
 /** 기다리는 입력 폼에 고객이 치고 있는 값. key 가 달라지면(다른 폼이 오면) 비운다 */
 
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const pad = (n: number) => String(n).padStart(2, '0');
+const dateChip = (d: Date) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} (${DOW[d.getDay()]})`;
 /** 이름 뒤 「과/와」 — 받침이 있으면 과 */
 const wa = (w: string) => { const c = w.charCodeAt(w.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '과' : '와'; };
 /** 예전 기본 안내 글 — 바꾸지 않은 봇은 「{봇 이름}에게 물어보세요」로 보인다 */
@@ -101,6 +103,7 @@ export default function ChatApp({ botId }: { botId: string }) {
   const [handoffCancelled, setHandoffCancelled] = useState(false);
   /** 서버에 닿지 못한 고객의 말 — 사라지지 않게 말풍선으로 남기고 [다시 보내기]를 붙인다 */
   const [failed, setFailed] = useState<Input | null>(null);
+  const [today] = useState(() => dateChip(new Date()));
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   // 같은 대화에 입력을 한 번에 하나씩 보낸다(보기 조회 · 낸 값 · 나가기 · 말). 받은 응답이 보낼 때의 대화에 대한 것인지는 live 로 견준다
@@ -217,7 +220,8 @@ export default function ChatApp({ botId }: { botId: string }) {
   // 봇마다 바뀌는 색은 강조색 하나 — 나머지 자동 값은 accent.ts 가 만든다. 둥글기는 고정, 글자 크기만 스킨을 따른다
   const vars = { ...accentVars(skin.brand), '--fs': ({ sm: 14, md: 15, lg: 16.5 }[skin.fontSize] ?? 15) + 'px' } as React.CSSProperties;
   /** 고객이 아직 말하지 않은 첫 화면 */
-  const home = !view.messages.some((m) => m.type === 'user');
+  const screen = firstScreen(intro.use, view.messages);
+  const home = !screen.talking;
   let mine = -1;
   /** 봇 차례 첫머리에만 얼굴 · 이름 · AI 를 붙인다 */
   const turns = botTurns(view.messages);
@@ -258,7 +262,9 @@ export default function ChatApp({ botId }: { botId: string }) {
     <Shell title={botName} logo={safeLogo(info.logo?.url)} home={home} style={vars} onBack={home ? undefined : askRestart} onAgent={() => say('상담사 연결해 주세요')} busy={busy}>
       <div className="scroll" ref={scrollRef}>
         {info.notice && <p className="demo-notice" role="note">{info.notice}</p>}
-        {home && intro.use ? (
+        <div className="datechip">{today}</div>
+        {/* 첫 화면(인사 · 바로가기)은 대화가 시작돼도 맨 위에 남긴다 — v3 전과 같은 동작 */}
+        {screen.intro && (
           <section className="intro" aria-label="인사">
             <div className="hi">
               <p className="big">{intro.greeting.split('\n').map((line, i) => <span key={i}>{line && line === intro.highlight ? <em>{line}</em> : line}<br /></span>)}</p>
@@ -267,7 +273,10 @@ export default function ChatApp({ botId }: { botId: string }) {
             <div className="stage"><BotFace size={136} big /></div>
             {intro.menus.length > 0 && <div className="menus short">{intro.menus.map(menuButton)}</div>}
           </section>
-        ) : <p className="notice">지금은 {botName}{wa(botName)} 대화하고 있어요</p>}
+        )}
+        {/* 처음 온 사람에게 무엇을 해 보면 되는지 — 고객이 처음 말하면 감춘다(v3 전과 같음) */}
+        {screen.guide && <TryGuide menus={intro.use ? intro.menus : []} guide={intro.guide} docs={info.docs} busy={busy} say={say} />}
+        {!home && <p className="notice">지금은 {botName}{wa(botName)} 대화하고 있어요</p>}
         {view.messages.map((m, at) => <Fragment key={m.index}>{draw(m, at)}{(view.closed ?? view.ended) && endAt === at + 1 && <EndLine handoff={!!view.handoff} mock={!!info.handoffMock} cancelled={handoffCancelled} onCancel={() => setHandoffCancelled(true)} />}</Fragment>)}
         {(view.closed ?? view.ended) && (endAt === null || endAt > view.messages.length) && <EndLine handoff={!!view.handoff} mock={!!info.handoffMock} cancelled={handoffCancelled} onCancel={() => setHandoffCancelled(true)} />}
         {/* 문서로 답할 때는 언어 모델이 답을 만드느라 몇 초 걸릴 수 있다 */}
@@ -299,6 +308,27 @@ export default function ChatApp({ botId }: { botId: string }) {
         <p className="foot">{botName} · AI가 답하며 틀릴 수 있어요</p>
       </div>
     </Shell>
+  );
+}
+
+/** 첫 화면 둘러보기 — 대화 흐름 · 문서 답 · 하던 일로 돌아오기를 한 번씩 해 보게 한다. 예는 봇의 시작 메뉴에서 고른다. 문구는 봇 설정(intro.guide)을 따른다 */
+function TryGuide({ menus, guide, docs, busy, say }: { menus: IntroMenu[]; guide?: IntroGuide; docs?: number; busy: boolean; say: (text: string) => void }) {
+  const { flow, question } = pickTryItems(menus);
+  const all = guideLines(guide, flow?.label);
+  if (!all) return null;
+  // 봇에 있는 것만 안내한다 — 시나리오 메뉴가 없으면 「메뉴로 시작하기」 · 「입력하다가 딴 질문하기」를, 공개 문서가 0개면 「그냥 물어보기」를 뺀다
+  const lines = { ...all, flow: flow ? all.flow : '', resume: flow ? all.resume : '', ask: docs === 0 ? '' : all.ask };
+  if (!lines.flow && !lines.ask && !lines.resume) return null;
+  const chip = (m: IntroMenu) => <button type="button" className="trychip" disabled={busy} onClick={() => say(m.say)}>{m.say}</button>;
+  return (
+    <section className="tryguide" aria-label={lines.title || '이렇게 해 보세요'}>
+      {lines.title && <p className="tg-title">{lines.title}</p>}
+      <ol>
+        {lines.flow && <li><b>메뉴로 시작하기</b><span>{lines.flow}</span>{flow && chip(flow)}</li>}
+        {lines.ask && <li><b>그냥 물어보기</b><span>{lines.ask}</span>{question && chip(question)}</li>}
+        {lines.resume && <li><b>입력하다가 딴 질문하기</b><span>{lines.resume}</span></li>}
+      </ol>
+    </section>
   );
 }
 

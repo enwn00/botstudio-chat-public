@@ -56,3 +56,9 @@ export function waitingText(seconds: number): { text: string; detail?: string } 
   if (seconds < 10) return { text: '자료를 찾아 답을 쓰고 있어요…', detail: `${seconds}초` };
   return { text: '아직 답을 쓰고 있어요. 자세한 답은 20초쯤 걸리기도 해요.', detail: `${seconds}초` };
 }
+
+/** 첫 화면에서 무엇을 보일지 — 인사 · 바로가기는 대화가 시작돼도 맨 위에 남기고(v3 전과 같은 동작), 둘러보기 안내는 고객이 처음 말하기 전까지만 보인다 */
+export function firstScreen(introUse: boolean, messages: { type: string }[]): { intro: boolean; guide: boolean; talking: boolean } {
+  const talking = messages.some((m) => m.type === 'user');
+  return { intro: introUse, guide: !talking, talking };
+}

@@ -76,3 +76,16 @@ p { margin: 0; }
   .cs .hi .sub { font-size: 13px; }
   .cs .foot { display: none; }
 }
+
+/* v3 전부터 있던 첫 화면 날짜 칩 · 둘러보기 안내 — 4-CL 에서 빠졌던 것을 되돌림 */
+.cs .datechip { justify-self: center; padding: 3px 14px; border-radius: 999px; background: var(--well, #F1EFE8); color: var(--t2, #5E5E5A); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.cs .tryguide { display: grid; gap: 8px; padding: 12px 14px; border: 1px dashed color-mix(in srgb, var(--acc-text, #0A6BAD) 45%, var(--hair, #E6E4DC)); border-radius: 16px; background: color-mix(in srgb, var(--acc-text, #0A6BAD) 4%, var(--card, #FFFFFF)); }
+.cs .tryguide .tg-title { font-size: 14px; font-weight: 700; color: var(--acc-text, #0A6BAD); }
+.cs .tryguide ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.cs .tryguide li { font-size: 14px; }
+.cs .tryguide li b, .cs .tryguide li span { display: block; }
+.cs .tryguide li .trychip { display: block; }
+.cs .tryguide li::marker { color: var(--acc-text, #0A6BAD); font-weight: 700; }
+.cs .tryguide li span { margin-top: 2px; color: var(--t2, #5E5E5A); font-size: 13.5px; line-height: 1.5; }
+.cs .trychip { margin-top: 3px; max-width: 100%; min-height: 34px; padding: 4px 12px; border: 1px solid var(--acc-text, #0A6BAD); border-radius: 999px; background: var(--card, #FFFFFF); color: var(--acc-text, #0A6BAD); font-size: 13.5px; text-align: left; }
+.cs .trychip:not(:disabled):hover { background: var(--acc-text, #0A6BAD); color: #fff; }
