@@ -2,9 +2,10 @@
 
 // 챗봇 페이지(고객 화면). 대화 실행 서비스에 말을 보내고, 받은 메시지를 그린다.
 // 시나리오를 실행하는 코드는 이 화면에 없다. 입력 폼에 치는 값만 보내기 전까지 여기서 들고 있는다.
+import { loadResume, saveResume } from '@/lib/resume';
 import { keepPastReplies } from '@/lib/pastReplies';
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, fetchBot, sendInput, startSession, type BotInfo, type Input, type IntroGuide, type IntroMenu, type View, type ViewMessage } from '@/lib/api';
+import { ApiError, fetchBot, resumeSession, sendInput, startSession, type BotInfo, type Input, type IntroGuide, type IntroMenu, type View, type ViewMessage } from '@/lib/api';
 import { BotFace, Icon } from './icons';
 import { ListView } from './rich/ListView';
 import { WebView } from './rich/WebView';
@@ -48,6 +49,21 @@ function useFitHint(ref: React.RefObject<HTMLInputElement | null>, text: string)
   return hint;
 }
 
+/** 새 대화의 이어 받기 정보를 저장한다(토큰이 없는 옛 서버면 지운다) */
+function keep(botId: string, started: { sessionId: string; resumeToken?: string }) {
+  saveResume(botId, started.resumeToken ? { sessionId: started.sessionId, resumeToken: started.resumeToken } : null);
+}
+/** 새로 고친 뒤면 앞 대화를 이어 받고, 못 받으면(404 등) 새 대화를 연다 */
+async function openSession(botId: string) {
+  const saved = loadResume(botId);
+  if (saved) {
+    try { return { ...(await resumeSession(saved.sessionId, saved.resumeToken)), sessionId: saved.sessionId }; } catch { saveResume(botId, null); }
+  }
+  const started = await startSession(botId);
+  keep(botId, started);
+  return started;
+}
+
 export default function ChatApp({ botId }: { botId: string }) {
   const [info, setInfo] = useState<BotInfo | null>(null);
   const [session, setSession] = useState<{ id: string; view: View } | null>(null);
@@ -75,7 +91,7 @@ export default function ChatApp({ botId }: { botId: string }) {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([fetchBot(botId), startSession(botId)])
+    Promise.all([fetchBot(botId), openSession(botId)])
       .then(([bot, started]) => { if (alive) { setInfo(bot); const first = { id: started.sessionId, view: started }; live.current = first; setSession(first); } })
       .catch((e: unknown) => { if (alive) setError(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); });
     return () => { alive = false; };
@@ -135,7 +151,7 @@ export default function ChatApp({ botId }: { botId: string }) {
   const restart = async () => {
     if (busy) return;
     setBusy(true); setNotice('');
-    try { const started = await startSession(botId); show({ id: started.sessionId, view: started }); setStamps([]); setDraft({ key: '', values: {}, codes: {} }); setEdited({}); setMenuOpen(false); }
+    try { const started = await startSession(botId); keep(botId, started); show({ id: started.sessionId, view: started }); setStamps([]); setDraft({ key: '', values: {}, codes: {} }); setEdited({}); setMenuOpen(false); }
     catch (e) { setNotice(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); }
     setBusy(false);
   };
@@ -192,7 +208,7 @@ export default function ChatApp({ botId }: { botId: string }) {
               <div className="b-id"><BotFace size={22} /><b>{skin.title || info.name}</b></div>
               <div className="bubble">{m.text}{(m.sources?.length || m.source) && <span className="src">참고 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}</div>
               {m.links && m.links.length > 0 && <div className="links">{m.links.filter((l) => /^https?:\/\//.test(l.url)).map((l) => <a key={l.url + l.label} className="lbtn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}<Icon name="chevron" size={16} /></a>)}</div>}
-              {m.replies && <div className={'replies' + (m.pastReplies ? ' past' : '')}>{m.replies.map((r) => <button key={r} type="button" className="obtn" disabled={busy || m.pastReplies} aria-disabled={m.pastReplies || undefined} onClick={() => void send({ type: 'choice', label: r })}>{r}</button>)}</div>}
+              {m.replies && <div className={'replies' + (m.pastReplies || m.stale ? ' past' : '')}>{m.replies.map((r) => <button key={r} type="button" className="obtn" disabled={busy || m.pastReplies || m.stale} aria-disabled={m.pastReplies || m.stale || undefined} onClick={() => void send({ type: 'choice', label: r })}>{r}</button>)}</div>}
             </div>
           );
         })}
