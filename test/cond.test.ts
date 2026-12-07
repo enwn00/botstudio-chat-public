@@ -18,3 +18,10 @@ test('대화 변수를 보는 조건은 서버가 판정해 보낸 값(fixed)을
   assert.equal(visibleOf(f, {}, {}, { biz: false }), false);
   assert.equal(visibleOf(f, {}), false, '서버 값이 없으면 빈 값으로 판정');
 });
+
+test('여러 개 고르기 항목의 포함은 고른 값 단위로 본다', () => {
+  const field = { key: 'size', visible: { target: 'color', op: 'contains', value: 're' } } as Parameters<typeof visibleOf>[0];
+  assert.equal(visibleOf(field, { color: 'red,blue' }), true, '보통 글 변수는 글자 포함');
+  assert.equal(visibleOf(field, { color: 'red,blue' }, {}, {}, ['color']), false, '「re」는 고른 값이 아님');
+  assert.equal(visibleOf({ ...field, visible: { ...field.visible!, value: 'blue' } }, { color: 'red, blue' }, {}, {}, ['color']), true);
+});
