@@ -2,6 +2,7 @@
 
 // 챗봇 페이지(고객 화면). 대화 실행 서비스에 말을 보내고, 받은 메시지를 그린다.
 // 시나리오를 실행하는 코드는 이 화면에 없다. 입력 폼에 치는 값만 보내기 전까지 여기서 들고 있는다.
+import { ChartView } from './rich/ChartView';
 import { loadResume, saveResume } from '@/lib/resume';
 import { keepPastReplies } from '@/lib/pastReplies';
 import { useEffect, useRef, useState } from 'react';
@@ -201,6 +202,7 @@ export default function ChatApp({ botId }: { botId: string }) {
                 onCode={(key, c) => setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), codes: { ...(d.key === active.key ? d.codes : {}), [key]: c } }))} />
             );
           }
+          if (m.type === 'chart') return <div key={m.index} className="row chart"><ChartView m={m} /></div>;
           if (m.type === 'web') return <div key={m.index} className="row web"><WebView m={m} autoKey={`${session.id}:${m.index}`} /></div>;
           if (m.type === 'list') return <div key={m.index} className="row list"><ListView m={m} waiting={view.wait?.type === 'list' && view.wait.index === m.index} busy={busy} onPick={(index) => void send({ type: 'pick', index })} fontScale={FONT_SCALE[skin.fontSize] ?? 1} /></div>;
           return (
