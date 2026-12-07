@@ -93,3 +93,12 @@ p { margin: 0; }
 .cs .linkish { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 .cs .linkish:disabled { opacity: .5; cursor: default; }
 
+/* 휴대폰 가로 화면(C13) — 높이가 낮으면 머리줄 · 첫 인사를 줄여 대화가 보이는 높이를 늘린다 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .cs .band { height: 36px; }
+  .cs .intro { gap: 8px; padding-top: 0; }
+  .cs .hello svg { display: none; }
+  .cs .hello .big { font-size: 16px; line-height: 1.4; }
+  .cs .hello .sub { font-size: 13px; }
+  .cs .tryguide { display: none; }
+}
