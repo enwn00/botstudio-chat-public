@@ -6,6 +6,7 @@ import './rich/chatskin.css';
 import { ChartView } from './rich/ChartView';
 import { loadResume, saveResume } from '@/lib/resume';
 import { keepPastReplies } from '@/lib/pastReplies';
+import Link from 'next/link';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ApiError, fetchBot, resumeSession, sendInput, startSession, type BotInfo, type Input, type IntroGuide, type IntroMenu, type View, type ViewMessage } from '@/lib/api';
 import { BotFace, Icon } from './icons';
@@ -77,6 +78,8 @@ export default function ChatApp({ botId }: { botId: string }) {
   const [info, setInfo] = useState<BotInfo | null>(null);
   const [session, setSession] = useState<{ id: string; view: View } | null>(null);
   const [error, setError] = useState('');
+  /** 봇이 없는 주소(404)면 다시 해도 같으므로 [다시 시도] 대신 목록으로 가는 길을 보인다 */
+  const [missing, setMissing] = useState(false);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   /** 고객이 보낸 말의 시각(보낸 차례대로) */
@@ -111,7 +114,7 @@ export default function ChatApp({ botId }: { botId: string }) {
     let alive = true;
     Promise.all([fetchBot(botId), openSession(botId)])
       .then(([bot, started]) => { if (alive) { setInfo(bot); const first = { id: started.sessionId, view: started }; live.current = first; setSession(first); if (started.closed ?? started.ended) setEndAt(started.messages.length); if (started.lost) setNotice('앞에서 하던 대화를 이어 받지 못해 새 대화를 열었어요. 입력하던 것이 있었다면 처음부터 다시 해 주세요.'); } })
-      .catch((e: unknown) => { if (alive) setError(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); });
+      .catch((e: unknown) => { if (alive) { setError(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); setMissing(e instanceof ApiError && e.status === 404); } });
     return () => { alive = false; };
   }, [botId]);
 
@@ -123,7 +126,7 @@ export default function ChatApp({ botId }: { botId: string }) {
   const hint = useFitHint(inputRef, info?.skin.placeholder ?? '');
   useEffect(() => { const el = scrollRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); }, [count, notice]);
 
-  if (error) return <Shell title="챗봇"><div className="state"><Icon name="alert" size={28} /><p>{error}</p><button className="obtn" onClick={() => location.reload()}>다시 시도</button></div></Shell>;
+  if (error) return <Shell title="챗봇"><div className="state"><Icon name="alert" size={28} /><p>{error}</p>{!missing && <button className="obtn" onClick={() => location.reload()}>다시 시도</button>}<Link className="obtn" href="/">챗봇 목록으로</Link></div></Shell>;
   if (!info || !session) return <Shell title="챗봇"><div className="state"><span className="spinner" aria-label="불러오는 중" /></div></Shell>;
 
   const { skin, intro } = info, { view } = session;
