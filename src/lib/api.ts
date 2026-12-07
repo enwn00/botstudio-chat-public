@@ -53,7 +53,8 @@ export interface View {
 }
 
 export type Input =
-  | { type: 'text'; text: string }
+  /** values — 열린 폼 칸의 지금 값(form 입력과 같은 모양). 「말로 보내기」 폼을 말로 낼 때만 엔진이 쓰고, 그 밖에는 버린다(E-4b) */
+  | { type: 'text'; text: string; values?: Record<string, string> }
   | { type: 'choice'; label: string }
   | { type: 'form'; values: Record<string, string> }
   /** 단계형 폼의 [다음] — 그 단계만 검사하고 다음 단계로(변수는 저장하지 않음). values 는 폼 전체 값 */

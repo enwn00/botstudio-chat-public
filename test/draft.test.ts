@@ -28,3 +28,18 @@ test('단계 검증이 고친 칸은 고객이 친 값 대신 고친 값, 기준
   assert.equal(applyAdjusted(retyped, server, ['company']), retyped);
   assert.equal(applyAdjusted(typed, server, undefined), typed, '고친 칸이 없으면 같은 초안');
 });
+
+/* E-4b — 채팅 입력으로 말할 때 함께 실을 폼 값: [확인]과 같이 보이는 칸 · 친 값만, 주소는 상세 · 우편번호까지 */
+import { formValuesOut } from '@/lib/draft';
+
+test('말로 보내기에 실을 폼 값 — 숨은 칸은 빼고, 주소는 딸린 값까지', () => {
+  const m = { fields: [
+    { key: 'kind', type: 'radio' },
+    { key: 'biz_no', type: 'text', visible: { target: 'kind', op: 'eq', value: '법인' } },
+    { key: 'addr', type: 'address' },
+    { key: 'memo', type: 'text' },
+  ] };
+  const got = formValuesOut(m, { kind: '개인', biz_no: '123', addr: '서울', addr_detail: '101호', addr_zip: '04524' });
+  assert.deepEqual(got, { kind: '개인', addr: '서울', addr_detail: '101호', addr_zip: '04524' });
+  assert.deepEqual(formValuesOut(m, { kind: '법인', biz_no: '123' }), { kind: '법인', biz_no: '123' });
+});
