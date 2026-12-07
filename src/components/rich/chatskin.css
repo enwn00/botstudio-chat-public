@@ -84,6 +84,24 @@
 .cs .pbtn { min-height: 44px; padding: 8px 12px; border: 1px solid var(--acc-edge); border-radius: 22px; background: var(--acc); color: var(--acc-ink); font-weight: 700; }
 .cs .pbtn:hover { filter: brightness(.95); }
 
+/* 첫 화면 — 인사 · 가운데 큰 얼굴 · 2열 바로가기 */
+.cs .intro { display: grid; gap: 18px; padding: 4px 0 0; }
+.cs .hi { display: grid; gap: 6px; }
+.cs .hi .big { font-size: 25px; line-height: 1.35; font-weight: 700; letter-spacing: -.3px; }
+.cs .hi .big em { font-style: normal; color: var(--acc-text); }
+.cs .hi .sub { font-size: 14px; color: var(--t2); }
+.cs .stage { display: grid; place-items: center; padding: 22px 0 18px; }
+.cs .menus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cs .menus button { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 18px; background: var(--card); box-shadow: var(--shadow); text-align: left; font-size: 15px; font-weight: 600; }
+.cs .menus button:hover:not(:disabled) { border-color: var(--t1); }
+.cs .menus .mi { flex: none; width: 34px; height: 34px; border-radius: 17px; background: var(--acc-soft); color: var(--t1); display: grid; place-items: center; }
+.cs .menus em { font-style: normal; display: grid; line-height: 1.35; min-width: 0; }
+.cs .menus small { font-size: 12px; font-weight: 400; color: var(--t2); }
+/* 예시 문장 한 줄 — 누르면 보낸다 */
+.cs .example { height: 42px; padding: 0 14px; border: 0; border-radius: 21px; background: var(--acc-soft); color: var(--acc-text); font-size: 14px; display: flex; align-items: center; gap: 8px; text-align: left; }
+.cs .example span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs .example:hover:not(:disabled) { filter: brightness(.97); }
+
 /* 카드 바깥 상자(입력 폼) — 흰 바탕 · 20px 둥글기 · 옅은 그림자 */
 .cs .fv-card { border-color: var(--hair); border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
 

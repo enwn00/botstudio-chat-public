@@ -24,24 +24,6 @@ p { margin: 0; }
 .phone .sheet { background: transparent; }
 @media (min-width: 480px) { .phone { border-radius: 28px; box-shadow: 0 18px 50px rgb(22 25 29 / 18%); height: min(860px, calc(100% - 40px)); } }
 
-/* 첫 화면 — 인사 · 가운데 큰 얼굴 · 2열 바로가기 */
-.intro { display: grid; gap: 18px; padding: 4px 0 0; }
-.hi { display: grid; gap: 6px; }
-.hi .big { font-size: 25px; line-height: 1.35; font-weight: 700; letter-spacing: -.3px; }
-.hi .big em { font-style: normal; color: var(--acc-text); }
-.hi .sub { font-size: 14px; color: var(--t2); }
-.stage { display: grid; place-items: center; padding: 22px 0 18px; }
-.menus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.menus button { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 18px; background: var(--card); box-shadow: var(--shadow); text-align: left; font-size: 15px; font-weight: 600; }
-.menus button:hover:not(:disabled) { border-color: var(--t1); }
-.menus .mi { flex: none; width: 34px; height: 34px; border-radius: 17px; background: var(--acc-soft); color: var(--t1); display: grid; place-items: center; }
-.menus em { font-style: normal; display: grid; line-height: 1.35; min-width: 0; }
-.menus small { font-size: 12px; font-weight: 400; color: var(--t2); }
-/* 예시 문장 한 줄 — 누르면 보낸다 */
-.example { height: 42px; padding: 0 14px; border: 0; border-radius: 21px; background: var(--acc-soft); color: var(--acc-text); font-size: 14px; display: flex; align-items: center; gap: 8px; text-align: left; }
-.example span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.example:hover:not(:disabled) { filter: brightness(.97); }
-
 /* 카드(입력 폼 · 목록) */
 .card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--sheet-bg); overflow: hidden; }
 .card .ct { display: block; font-size: 16px; font-weight: 700; }
