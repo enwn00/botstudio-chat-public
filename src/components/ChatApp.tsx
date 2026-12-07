@@ -18,7 +18,7 @@ type FormMessage = Extract<ViewMessage, { type: 'form' }>;
 import { FormView } from './form/FormView';
 import { createQueue } from './form/remote';
 import { editedAfter } from '@/lib/edited';
-import { mergeServer, type Draft } from '@/lib/draft';
+import { applyAdjusted, mergeServer, type Draft } from '@/lib/draft';
 import { firstScreen, guideLines, pickTryItems, waitingText } from '@/lib/firstrun';
 import { fitHint } from '@/lib/hint';
 /** 기다리는 입력 폼에 고객이 치고 있는 값. key 가 달라지면(다른 폼이 오면) 비운다 */
@@ -133,6 +133,13 @@ export default function ChatApp({ botId }: { botId: string }) {
   const hint = useFitHint(inputRef, info?.skin.placeholder ?? '');
   useEffect(() => { const el = scrollRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); }, [count, notice]);
 
+  // 단계 검증이 고친 칸은 고객이 친 값 대신 고친 값을 칸에 보인다(「확인 후 바뀌었어요」와 같이) — [이전]으로 돌아가도 고친 값.
+  // 새 폼 메시지를 처음 그릴 때 한 번 초안을 고친다(FormView 의 seen 과 같은 방식). 아래의 이른 return 보다 앞에 둔다(훅 차례)
+  const sv = session?.view;
+  const waitMsg = sv?.wait ? sv.messages.find((m) => m.index === sv.wait!.index) : undefined;
+  const adjForm = waitMsg?.type === 'form' && waitMsg.adjusted?.length ? waitMsg : undefined;
+  const [adjSeen, setAdjSeen] = useState<unknown>(null);
+  if (adjForm && adjSeen !== adjForm) { setAdjSeen(adjForm); setDraft((d) => (d.key === formKey(adjForm) ? applyAdjusted(d, adjForm.values, adjForm.adjusted) : d)); }
   if (error) return <Shell title="챗봇"><div className="state"><Icon name="alert" size={28} /><p>{error}</p>{!missing && <button className="obtn" onClick={() => location.reload()}>다시 시도</button>}<Link className="obtn" href="/">챗봇 목록으로</Link></div></Shell>;
   if (!info || !session) return <Shell title="챗봇"><div className="state"><span className="spinner" aria-label="불러오는 중" /></div></Shell>;
 

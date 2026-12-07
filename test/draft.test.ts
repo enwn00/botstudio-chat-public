@@ -12,3 +12,19 @@ test('서버가 바꾼 칸은 고객이 손대지 않았으면 서버 값으로,
   assert.deepEqual(mergeServer({ ...draft, values: {} }, { phone: '' , budget: '월 1,000만 원' }).values, { budget: '월 1,000만 원' });
   assert.equal(mergeServer(draft, { industry: 'beauty' }), draft, '바뀐 것이 없으면 그대로');
 });
+
+/* QA 4-FM 흠 2 — 단계 검증이 고친 값을 [이전]으로 돌아가도 칸에 보인다 */
+import { applyAdjusted } from '@/lib/draft';
+
+test('단계 검증이 고친 칸은 고객이 친 값 대신 고친 값, 기준도 바꿔 한 번만', () => {
+  const typed = { key: 'k', values: { company: '(주)가람', name: '홍길동' }, codes: {}, base: { company: '', name: '' } };
+  const server = { company: '주식회사 가람', name: '홍길동' };
+  const got = applyAdjusted(typed, server, ['company']);
+  assert.equal(got.values.company, '주식회사 가람');
+  assert.equal(got.base.company, '주식회사 가람');
+  assert.equal(got.values.name, '홍길동', '고치지 않은 칸은 그대로');
+  // 그 뒤 고객이 다시 고치면 그 값이 남는다(같은 메시지로 다시 불러도 덮지 않음)
+  const retyped = { ...got, values: { ...got.values, company: '(주)가람2' } };
+  assert.equal(applyAdjusted(retyped, server, ['company']), retyped);
+  assert.equal(applyAdjusted(typed, server, undefined), typed, '고친 칸이 없으면 같은 초안');
+});
