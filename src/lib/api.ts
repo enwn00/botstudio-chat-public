@@ -10,11 +10,10 @@ export interface Skin {
   botBg: string; botFg: string; meBg: string; meFg: string;
   radius: number; fontSize: 'sm' | 'md' | 'lg'; avatar: string; title: string; showTime: boolean; placeholder: string;
 }
-/** desc 는 첫 화면 바로가기의 한 줄 설명(16자) */
-export interface IntroMenu { label: string; say: string; icon?: string; desc?: string }
+export interface IntroMenu { label: string; say: string; icon?: string }
 /** 첫 화면 안내 카드(「처음이라면 이렇게 해 보세요」) — 관리자 봇 설정에서 바꾼다. 없으면 기본 문구, 비운 줄은 숨긴다 */
 export interface IntroGuide { use: boolean; title: string; flow: string; ask: string; resume: string }
-export interface Intro { use: boolean; greeting: string; highlight: string; sub: string; menus: IntroMenu[]; guide?: IntroGuide; /** 첫 화면 입력창 위 예시 문장 한 줄(40자) — 누르면 그대로 보낸다 */ example?: string }
+export interface Intro { use: boolean; greeting: string; highlight: string; sub: string; menus: IntroMenu[]; guide?: IntroGuide }
 
 /** 채팅창을 그리는 데 필요한 것 */
 /** notice 는 공개 데모에서 띄우는 안내(실행 서비스의 DEMO_NOTICE). 없으면 띄우지 않는다 */

@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ApiError, fetchBot, resumeSession, sendInput, startSession, type BotInfo, type Input, type IntroGuide, type IntroMenu, type View, type ViewMessage } from '@/lib/api';
 import { BotFace, Icon } from './icons';
-import { accentVars } from './rich/accent';
+import { isBubbled, skinVars } from './rich/accent';
 import { ListView } from './rich/ListView';
 import { WebView } from './rich/WebView';
 
@@ -20,17 +20,12 @@ import { createQueue } from './form/remote';
 import { editedAfter } from '@/lib/edited';
 import { mergeServer, type Draft } from '@/lib/draft';
 import { firstScreen, guideLines, pickTryItems, waitingText } from '@/lib/firstrun';
-import { botTurns } from '@/lib/turns';
 import { fitHint } from '@/lib/hint';
 /** 기다리는 입력 폼에 고객이 치고 있는 값. key 가 달라지면(다른 폼이 오면) 비운다 */
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const pad = (n: number) => String(n).padStart(2, '0');
 const dateChip = (d: Date) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} (${DOW[d.getDay()]})`;
-/** 이름 뒤 「과/와」 — 받침이 있으면 과. 끝의 괄호 덧말(「(비공식 시연)」)은 빼고 본다 */
-const wa = (w: string) => { const t = w.replace(/\s*[([（][^)\]）]*[)\]）]\s*$/, '').trim() || w; const c = t.charCodeAt(t.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '과' : '와'; };
-/** 예전 기본 안내 글 — 바꾸지 않은 봇은 「{봇 이름}에게 물어보세요」로 보인다 */
-const OLD_PLACEHOLDER = '궁금하신 내용을 입력해 주세요';
 /** 로고는 http(s) 주소나 이 사이트 경로만 그린다 */
 const safeLogo = (url?: string) => (url && /^(https?:\/\/|\/(?!\/))/.test(url) ? url : '');
 const clock = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -134,8 +129,8 @@ export default function ChatApp({ botId }: { botId: string }) {
 
   const count = session ? session.view.messages.length : 0;
   const botName = info ? info.skin.title || info.name : '';
-  const placeholder = info && info.skin.placeholder && info.skin.placeholder !== OLD_PLACEHOLDER ? info.skin.placeholder : `${botName}에게 물어보세요`;
-  const hint = useFitHint(inputRef, info ? placeholder : '');
+  // 입력창 안내 글은 관리자가 저장한 글 그대로(v3 전과 같음)
+  const hint = useFitHint(inputRef, info?.skin.placeholder ?? '');
   useEffect(() => { const el = scrollRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); }, [count, notice]);
 
   if (error) return <Shell title="챗봇"><div className="state"><Icon name="alert" size={28} /><p>{error}</p>{!missing && <button className="obtn" onClick={() => location.reload()}>다시 시도</button>}<Link className="obtn" href="/">챗봇 목록으로</Link></div></Shell>;
@@ -217,38 +212,34 @@ export default function ChatApp({ botId }: { botId: string }) {
   // 다른 폼이 오면 치던 값을 비우고, 같은 폼이면(문서로 답한 뒤 다시 내려온 경우 포함) 치던 값을 그대로 둔다 — 서버가 말로 바꾼 칸은 고객이 손대지 않았으면 서버 값으로
   const active: Draft = waitingForm && draft.key === formKey(waitingForm) ? mergeServer(draft, waitingForm.values) : { key: waitingForm ? formKey(waitingForm) : '', values: waitingForm ? { ...waitingForm.values } : {}, codes: {}, base: waitingForm ? { ...waitingForm.values } : {} };
 
-  // 봇마다 바뀌는 색은 강조색 하나 — 나머지 자동 값은 accent.ts 가 만든다. 둥글기는 고정, 글자 크기만 스킨을 따른다
-  const vars = { ...accentVars(skin.brand), '--fs': ({ sm: 14, md: 15, lg: 16.5 }[skin.fontSize] ?? 15) + 'px' } as React.CSSProperties;
+  // 색은 강조색 하나에서 자동 값을 만들고(accent.ts), 관리자가 바꾼 스킨 색 칸 · 둥글기는 그 위에 얹는다(v3 전과 같은 동작)
+  const vars = { ...skinVars(skin), '--fs': ({ sm: 14, md: 15, lg: 16.5 }[skin.fontSize] ?? 15) + 'px' } as React.CSSProperties;
   /** 고객이 아직 말하지 않은 첫 화면 */
   const screen = firstScreen(intro.use, view.messages);
   const home = !screen.talking;
+  // 봇 배경색을 기본값에서 바꾼 스킨만 봇 답을 말풍선으로 — 기본은 말풍선 없는 문서형
+  const bubbled = isBubbled(skin.botBg);
   let mine = -1;
-  /** 봇 차례 첫머리에만 얼굴 · 이름 · AI 를 붙인다 */
-  const turns = botTurns(view.messages);
-  const who = <div className="b-id"><BotFace size={28} /><b>{botName}</b><span className="ai">AI</span></div>;
-  /** 봇 차례의 시작이면 이름 줄을 앞에 붙인다(목록 · 웹 · 차트 · 폼은 이름 줄만 따로) */
-  const turn = (at: number, key: number, node: React.ReactNode) => (turns.starts.has(at) ? <Fragment key={key}><div className="row bot">{who}</div>{node}</Fragment> : node);
 
   /** 메시지 하나 그리기 — 고객 말의 시각은 보낸 차례(mine)로 짝짓는다 */
-  const draw = (m: ViewMessage, at: number) => {
+  const draw = (m: ViewMessage) => {
     if (m.type === 'user') { mine++; return <div key={m.index} className="row me">{skin.showTime && stamps[mine] && <span className="time">{stamps[mine]}</span>}<div className="bubble">{m.text}</div></div>; }
     if (m.type === 'notice') return <p key={m.index} className="sysline">{m.text}</p>;
     if (m.type === 'form') {
       const markEdited = (key: string) => setEdited((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
-      return turn(at, m.index,
+      return (
         <div key={m.index} className="row form"><FormView m={m} active={m === waitingForm} busy={busy} edited={edited} send={send} loadOptions={loadOptions} searchAddress={searchAddress} autoKey={`${session.id}:${m.index}`}
           values={active.values} codes={active.codes}
           onValue={(key, v) => { markEdited(key); setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), values: { ...(d.key === active.key ? d.values : active.values), [key]: v } })); }}
-          onCode={(key, c) => setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), codes: { ...(d.key === active.key ? d.codes : {}), [key]: c } }))} /></div>,
+          onCode={(key, c) => setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), codes: { ...(d.key === active.key ? d.codes : {}), [key]: c } }))} /></div>
       );
     }
-    if (m.type === 'chart') return turn(at, m.index, <div key={m.index} className="row chart"><ChartView m={m} /></div>);
-    if (m.type === 'web') return turn(at, m.index, <div key={m.index} className="row web"><WebView m={m} autoKey={`${session.id}:${m.index}`} /></div>);
-    if (m.type === 'list') return turn(at, m.index, <div key={m.index} className="row list"><ListView m={m} waiting={view.wait?.type === 'list' && view.wait.index === m.index} busy={busy} onPick={(index) => void send({ type: 'pick', index })} fontScale={FONT_SCALE[skin.fontSize] ?? 1} /></div>);
-    const cont = !turns.starts.has(at);
+    if (m.type === 'chart') return <div key={m.index} className="row chart"><ChartView m={m} /></div>;
+    if (m.type === 'web') return <div key={m.index} className="row web"><WebView m={m} autoKey={`${session.id}:${m.index}`} /></div>;
+    if (m.type === 'list') return <div key={m.index} className="row list"><ListView m={m} waiting={view.wait?.type === 'list' && view.wait.index === m.index} busy={busy} onPick={(index) => void send({ type: 'pick', index })} fontScale={FONT_SCALE[skin.fontSize] ?? 1} /></div>;
     return (
-      <div key={m.index} className={'row bot' + (cont ? ' cont' : '')}>
-        {who}
+      <div key={m.index} className={'row bot' + (bubbled ? ' bubbled' : '')}>
+        <div className="b-id"><BotFace size={28} /><b>{botName}</b></div>
         <div className="bubble">{m.text}{(m.sources?.length || m.source) && <span className="src">참고 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}</div>
         {m.links && m.links.length > 0 && <div className="links">{m.links.filter((l) => /^https?:\/\//.test(l.url)).map((l) => <a key={l.url + l.label} className="lbtn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}<Icon name="chevron" size={16} /></a>)}</div>}
         {m.replies && <div className={'replies' + (m.pastReplies || m.stale ? ' past' : '')}>{m.replies.map((r) => <button key={r} type="button" className="obtn" disabled={busy || m.pastReplies || m.stale} aria-disabled={m.pastReplies || m.stale || undefined} onClick={() => void send({ type: 'choice', label: r })}>{r}</button>)}</div>}
@@ -256,10 +247,10 @@ export default function ChatApp({ botId }: { botId: string }) {
     );
   };
 
-  const menuButton = (m: IntroMenu) => <button key={m.label} type="button" disabled={busy} onClick={() => menuSay(m)}><span className="mi"><Icon name={m.icon || 'help'} /></span><em>{m.label}{m.desc && <small>{m.desc}</small>}</em></button>;
+  const menuButton = (m: IntroMenu) => <button key={m.label} type="button" disabled={busy} onClick={() => menuSay(m)}><span className="mi"><Icon name={m.icon || 'help'} /></span><em>{m.label}</em></button>;
 
   return (
-    <Shell title={botName} logo={safeLogo(info.logo?.url)} home={home} style={vars} onBack={home ? undefined : askRestart} onAgent={() => say('상담사 연결해 주세요')} busy={busy}>
+    <Shell title={botName} logo={safeLogo(info.logo?.url)} home={home} style={vars} onRestart={askRestart}>
       <div className="scroll" ref={scrollRef}>
         {info.notice && <p className="demo-notice" role="note">{info.notice}</p>}
         <div className="datechip">{today}</div>
@@ -276,11 +267,10 @@ export default function ChatApp({ botId }: { botId: string }) {
         )}
         {/* 처음 온 사람에게 무엇을 해 보면 되는지 — 고객이 처음 말하면 감춘다(v3 전과 같음) */}
         {screen.guide && <TryGuide menus={intro.use ? intro.menus : []} guide={intro.guide} docs={info.docs} busy={busy} say={say} />}
-        {!home && <p className="notice">지금은 {botName}{wa(botName)} 대화하고 있어요</p>}
-        {view.messages.map((m, at) => <Fragment key={m.index}>{draw(m, at)}{(view.closed ?? view.ended) && endAt === at + 1 && <EndLine handoff={!!view.handoff} mock={!!info.handoffMock} cancelled={handoffCancelled} onCancel={() => setHandoffCancelled(true)} />}</Fragment>)}
+        {view.messages.map((m, at) => <Fragment key={m.index}>{draw(m)}{(view.closed ?? view.ended) && endAt === at + 1 && <EndLine handoff={!!view.handoff} mock={!!info.handoffMock} cancelled={handoffCancelled} onCancel={() => setHandoffCancelled(true)} />}</Fragment>)}
         {(view.closed ?? view.ended) && (endAt === null || endAt > view.messages.length) && <EndLine handoff={!!view.handoff} mock={!!info.handoffMock} cancelled={handoffCancelled} onCancel={() => setHandoffCancelled(true)} />}
         {/* 문서로 답할 때는 언어 모델이 답을 만드느라 몇 초 걸릴 수 있다 */}
-        {busy && <Waiting who={turns.lastIsBot ? undefined : who} />}
+        {busy && <Waiting />}
         {failed && (failed.type === 'text' || failed.type === 'choice') && (
           <div className="row me failed">
             <div className="bubble">{failed.type === 'text' ? failed.text : failed.label}</div>
@@ -298,14 +288,15 @@ export default function ChatApp({ botId }: { botId: string }) {
               : <p className="sysline">등록된 빠른 메뉴가 없어요. 궁금한 점을 아래에 입력해 주세요.</p>}
           </div>
         )}
-        {/* 첫 화면의 예시 문장 — 누르면 그대로 보낸다 */}
-        {home && intro.example?.trim() && <button type="button" className="example" disabled={busy} onClick={() => say(intro.example!)}><Icon name="help" size={16} /><span>{intro.example}</span></button>}
+        <div className="quick">
+          <button type="button" className="qbtn brand" disabled={busy} onClick={() => say('상담사 연결해 주세요')}><Icon name="headset" size={16} />상담사 연결</button>
+          <button type="button" className="qbtn" disabled={busy} onClick={askRestart}><Icon name="home" size={16} />처음으로</button>
+        </div>
         <form className="inputbar" onSubmit={(e) => { e.preventDefault(); const el = inputRef.current; if (!el || !el.value.trim() || busy) return; const v = el.value; el.value = ''; say(v); el.focus(); }}>
-          <button type="button" className="menubtn" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? '메뉴 닫기' : '메뉴 보기'} aria-expanded={menuOpen} aria-controls="quick-menu"><Icon name={menuOpen ? 'back' : 'plus'} size={20} /></button>
+          <button type="button" className="menubtn" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? '메뉴 닫기' : '메뉴 보기'} aria-expanded={menuOpen} aria-controls="quick-menu"><Icon name={menuOpen ? 'back' : 'plus'} size={20} /><span>메뉴</span></button>
           <input ref={inputRef} placeholder={hint} aria-label="메시지" autoComplete="off" enterKeyHint="send" maxLength={500} />
           <button type="submit" className="send" aria-label="보내기" disabled={busy}><Icon name="send" size={20} /></button>
         </form>
-        <p className="foot">{botName} · AI가 답하며 틀릴 수 있어요</p>
       </div>
     </Shell>
   );
@@ -360,29 +351,28 @@ function AskBar({ ask, close }: { ask: Ask; close: () => void }) {
 }
 
 /** 답을 기다리는 동안의 말풍선 — 몇 초가 지나면 문구가 바뀌고 지난 초를 보여 준다 */
-function Waiting({ who }: { who?: React.ReactNode }) {
+function Waiting() {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => { const started = Date.now(); const t = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000); return () => clearInterval(t); }, []);
   const { text, detail } = waitingText(seconds);
   return (
     <div className="row bot" role="status" aria-live="polite">
-      {who}
+      <div className="b-id"><BotFace size={28} /></div>
       <div className="bubble waiting"><span className="dots" aria-hidden="true"><i /><i /><i /></span>{text}{detail && <small className="elapsed">{detail}</small>}</div>
     </div>
   );
 }
 
-/** 머리글 — 첫 화면이 아니면 왼쪽에 뒤로 가기(처음으로), 로고 · 이름, 오른쪽에 상담사 연결 */
-function Shell({ title, logo, home = true, style, onBack, onAgent, busy, children }: { title: string; logo?: string; home?: boolean; style?: React.CSSProperties; onBack?: () => void; onAgent?: () => void; busy?: boolean; children: React.ReactNode }) {
+/** 머리글 — 로고 · 이름, 오른쪽에 처음으로(v3 전처럼 늘 보인다) */
+function Shell({ title, logo, home = true, style, onRestart, children }: { title: string; logo?: string; home?: boolean; style?: React.CSSProperties; onRestart?: () => void; children: React.ReactNode }) {
   return (
     <div className="page cs" style={style}>
       <div className={'phone' + (home ? ' home' : '')}>
         <header className={'head' + (home ? '' : ' line')}>
-          {onBack && <button type="button" className="back" onClick={onBack} aria-label="처음으로" title="처음으로"><Icon name="back" size={22} /></button>}
           {/* eslint-disable-next-line @next/next/no-img-element -- 관리자가 올린 로고(크기 모름)를 그대로 그린다 */}
           {logo && <img className="logo" src={logo} alt="" />}
           <div className="id"><b>{title}</b></div>
-          {onAgent && <button type="button" className="round" onClick={onAgent} disabled={busy} aria-label="상담사 연결" title="상담사 연결"><Icon name="headset" size={20} /></button>}
+          {onRestart && <button type="button" className="round" onClick={onRestart} aria-label="처음으로" title="처음으로"><Icon name="refresh" size={18} /></button>}
         </header>
         <main className="sheet">{children}</main>
       </div>
