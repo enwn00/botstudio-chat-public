@@ -83,3 +83,5 @@ p { margin: 0; }
 .cs .askbar p { margin: 0 0 8px; font-size: 14px; }
 .cs .askbar div { display: flex; justify-content: flex-end; gap: 8px; }
 .cs .askbar .obtn.pri { background: var(--brand); border-color: var(--brand); color: #fff; }
+.cs .sysline.handoff { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.cs .sysline.handoff p { margin: 0; }
