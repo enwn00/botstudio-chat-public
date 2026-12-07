@@ -55,15 +55,22 @@ function useFitHint(ref: React.RefObject<HTMLInputElement | null>, text: string)
 function keep(botId: string, started: { sessionId: string; resumeToken?: string }) {
   saveResume(botId, started.resumeToken ? { sessionId: started.sessionId, resumeToken: started.resumeToken } : null);
 }
-/** 새로 고친 뒤면 앞 대화를 이어 받고, 못 받으면(404 등) 새 대화를 연다 */
+/**
+ * 새로 고친 뒤면 앞 대화를 이어 받고, 못 받으면 새 대화를 연다. 연결이 잠깐 끊긴 것일 수 있어 한 번 더 해 보고,
+ * 그래도 못 받으면 lost 로 알려 화면이 「하던 대화가 끊겼다」고 안내하게 한다(하던 입력 폼이 소리 없이 사라지지 않게)
+ */
 async function openSession(botId: string) {
   const saved = loadResume(botId);
   if (saved) {
-    try { return { ...(await resumeSession(saved.sessionId, saved.resumeToken)), sessionId: saved.sessionId }; } catch { saveResume(botId, null); }
+    for (let tries = 0; tries < 2; tries++) {
+      try { return { ...(await resumeSession(saved.sessionId, saved.resumeToken)), sessionId: saved.sessionId, lost: false }; }
+      catch (e) { if (e instanceof ApiError && e.status >= 400 && e.status < 500) break; }
+    }
+    saveResume(botId, null);
   }
   const started = await startSession(botId);
   keep(botId, started);
-  return started;
+  return { ...started, lost: !!saved };
 }
 
 export default function ChatApp({ botId }: { botId: string }) {
@@ -86,6 +93,8 @@ export default function ChatApp({ botId }: { botId: string }) {
   // 같은 대화에 입력을 한 번에 하나씩 보낸다(보기 조회 · 낸 값 · 나가기 · 말). 받은 응답이 보낼 때의 대화에 대한 것인지는 live 로 견준다
   const [queue] = useState(createQueue);
   const live = useRef<{ id: string; view: View } | null>(null);
+  // 보내는 중 잠금 — busy 는 다음 그리기 때 바뀌어, 빠르게 두 번 누르면 둘 다 지나간다. 이 값은 바로 바뀐다
+  const sending = useRef(false);
   const show = (next: { id: string; view: View }) => {
     // 같은 대화면 앞 화면의 단추를 지난 단추로 남긴다(버려진 제안이 사라지지 않게)
     const prev = live.current?.id === next.id ? live.current.view : undefined;
@@ -96,7 +105,7 @@ export default function ChatApp({ botId }: { botId: string }) {
   useEffect(() => {
     let alive = true;
     Promise.all([fetchBot(botId), openSession(botId)])
-      .then(([bot, started]) => { if (alive) { setInfo(bot); const first = { id: started.sessionId, view: started }; live.current = first; setSession(first); } })
+      .then(([bot, started]) => { if (alive) { setInfo(bot); const first = { id: started.sessionId, view: started }; live.current = first; setSession(first); if (started.lost) setNotice('앞에서 하던 대화를 이어 받지 못해 새 대화를 열었어요. 입력하던 것이 있었다면 처음부터 다시 해 주세요.'); } })
       .catch((e: unknown) => { if (alive) setError(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); });
     return () => { alive = false; };
   }, [botId]);
@@ -116,7 +125,8 @@ export default function ChatApp({ botId }: { botId: string }) {
 
   /** 입력 하나를 보내고 받은 모습으로 바꾼다 */
   const send = async (input: Input) => {
-    if (busy) return;
+    if (busy || sending.current) return;
+    sending.current = true;
     setBusy(true); setNotice('');
     if (input.type === 'text' || input.type === 'choice') setStamps((prev) => [...prev, clock()]);
     try {
@@ -132,6 +142,7 @@ export default function ChatApp({ botId }: { botId: string }) {
       if (e instanceof ApiError && e.status === 404) setError('대화가 끊겼어요. 다시 시작해 주세요.');
       else setNotice(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.');
     }
+    sending.current = false;
     setBusy(false);
   };
   /**
@@ -163,15 +174,23 @@ export default function ChatApp({ botId }: { botId: string }) {
     setAsk({ text: '지금까지의 대화를 지우고 처음으로 돌아갈까요?', ok: '처음으로', cancel: '대화 계속하기', run: () => void restart() });
   };
   const restart = async () => {
-    if (busy) return;
-    setBusy(true); setNotice('');
+    if (busy || sending.current) return;
+    sending.current = true;
+    setBusy(true); setNotice(''); setAsk(null);
     try { const started = await startSession(botId); keep(botId, started); show({ id: started.sessionId, view: started }); setStamps([]); setDraft({ key: '', values: {}, codes: {} }); setEdited({}); setMenuOpen(false); }
     catch (e) { setNotice(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); }
+    sending.current = false;
     setBusy(false);
   };
 
   const waiting = view.wait ? view.messages.find((m) => m.index === view.wait!.index) : undefined;
   const waitingForm = waiting?.type === 'form' ? waiting : undefined;
+  /** 빠른 메뉴 — 입력 폼을 채우는 중이면 다른 시나리오로 가기 전에 묻는다(그냥 묻는 말은 답한 뒤 폼으로 돌아오므로 묻지 않는다) */
+  const menuSay = (m: IntroMenu) => {
+    if (!waitingForm) { say(m.say); return; }
+    setMenuOpen(false);
+    setAsk({ text: `「${waitingForm.title || '입력 폼'}」 입력 중이에요. 그만두고 「${m.label}」 메뉴로 갈까요?`, ok: '메뉴로 가기', cancel: '계속 입력', run: () => say(m.say) });
+  };
   // 다른 폼이 오면 치던 값을 비우고, 같은 폼이면(문서로 답한 뒤 다시 내려온 경우 포함) 치던 값을 그대로 둔다
   const active: Draft = waitingForm && draft.key === formKey(waitingForm) ? draft : { key: waitingForm ? formKey(waitingForm) : '', values: waitingForm ? { ...waitingForm.values } : {}, codes: {} };
 
@@ -196,7 +215,7 @@ export default function ChatApp({ botId }: { botId: string }) {
             </div>
             {intro.menus.length > 0 && (
               <div className="menus">
-                {intro.menus.map((m) => <button key={m.label} type="button" disabled={busy} onClick={() => say(m.say)}><span className="mi"><Icon name={m.icon || 'help'} /></span>{m.label}</button>)}
+                {intro.menus.map((m) => <button key={m.label} type="button" disabled={busy} onClick={() => menuSay(m)}><span className="mi"><Icon name={m.icon || 'help'} /></span>{m.label}</button>)}
               </div>
             )}
           </section>
@@ -238,7 +257,7 @@ export default function ChatApp({ botId }: { botId: string }) {
         {menuOpen && (
           <div className="menusheet" id="quick-menu" role="group" aria-label="빠른 메뉴">
             {intro.menus.length > 0
-              ? <div className="menus">{intro.menus.map((m) => <button key={m.label} type="button" disabled={busy} onClick={() => say(m.say)}><span className="mi"><Icon name={m.icon || 'help'} /></span>{m.label}</button>)}</div>
+              ? <div className="menus">{intro.menus.map((m) => <button key={m.label} type="button" disabled={busy} onClick={() => menuSay(m)}><span className="mi"><Icon name={m.icon || 'help'} /></span>{m.label}</button>)}</div>
               : <p className="sysline">등록된 빠른 메뉴가 없어요. 궁금한 점을 아래에 입력해 주세요.</p>}
           </div>
         )}
