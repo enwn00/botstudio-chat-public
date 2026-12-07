@@ -19,7 +19,8 @@ export interface Intro { use: boolean; greeting: string; highlight: string; sub:
 /** notice 는 공개 데모에서 띄우는 안내(실행 서비스의 DEMO_NOTICE). 없으면 띄우지 않는다 */
 /** docs 는 공개된 지식 문서 수(서버가 알려 줄 때만) — 0 이면 첫 화면 안내에서 「문서에서 찾아 답해요」를 뺀다 */
 export interface BotInfo { id: string; name: string; release: number; skin: Skin; intro: Intro; notice?: string; docs?: number }
-export interface BotCard { id: string; name: string; channels: string[] }
+/** public 은 고객에게 내놓은 봇인지(실행 서비스가 정한다 — 웹 채팅 채널이 있는 봇) */
+export interface BotCard { id: string; name: string; channels: string[]; public: boolean }
 
 /** 폼의 verify[항목].testCode — 문자를 보내지 않는 시험 방식에서 서버가 실어 주는 인증번호. 화면이 그대로 보여 준다(실제 발송기가 붙으면 오지 않는다) */
 import type { FormMessage } from '@/components/form/FormView';

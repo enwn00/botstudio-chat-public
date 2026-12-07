@@ -5,12 +5,11 @@ import { useEffect, useState } from 'react';
 import { fetchBots, type BotCard } from '@/lib/api';
 
 // 봇을 고르는 첫 화면. 실제 서비스에서는 봇 주소(/b1)로 바로 들어오므로 시연용이다.
-// 고객 화면이라 웹 채팅으로 내놓은 봇만 보인다 — 사내 채널(MS Teams 등)에만 붙인 봇은 숨긴다.
-const WEB = '웹 채팅';
+// 고객 화면이라 고객에게 내놓은 봇(public)만 보인다 — 사내 채널(MS Teams 등)에만 붙인 봇은 숨긴다. 순서는 실행 서비스가 관리자 목록과 같게 준다.
 export default function BotListPage() {
   const [bots, setBots] = useState<BotCard[] | null>(null);
   const [error, setError] = useState('');
-  useEffect(() => { fetchBots().then((all) => setBots(all.filter((b) => b.channels.includes(WEB)))).catch((e: unknown) => setError(e instanceof Error ? e.message : '불러오지 못했어요.')); }, []);
+  useEffect(() => { fetchBots().then((all) => setBots(all.filter((b) => b.public))).catch((e: unknown) => setError(e instanceof Error ? e.message : '불러오지 못했어요.')); }, []);
   return (
     <div className="page">
       <div className="phone">
