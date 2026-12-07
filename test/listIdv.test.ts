@@ -15,7 +15,7 @@ test('API 목록은 선택지 API 와 같은 판정 — 입력이 비면 먼저,
   assert.deepEqual(f.remoteInputs, ['date']);
   const m = { fields, lists: { room: { ...base, state: 'ok' as const, for: { date: '2026-12-07' } } } };
   const rm = { fields, remote: listRemotes(m) };
-  assert.deepEqual(remoteShow(f, rm, {}), { kind: 'wait', text: '먼저 「날짜」을 입력해 주세요.' });
+  assert.deepEqual(remoteShow(f, rm, {}), { kind: 'wait', text: '먼저 「날짜」를 입력해 주세요.' });
   assert.deepEqual(remoteShow(f, rm, { date: '2026-12-08' }), { kind: 'loading' });
   assert.equal(remoteShow(f, rm, { date: '2026-12-07' }).kind, 'ok');
   assert.equal(asRemoteField({ ...apiList, list: { tap: 'select' } }).remote, undefined, '직접 입력 · 변수 목록은 부르지 않는다');
