@@ -2,6 +2,7 @@
 
 // 챗봇 페이지(고객 화면). 대화 실행 서비스에 말을 보내고, 받은 메시지를 그린다.
 // 시나리오를 실행하는 코드는 이 화면에 없다. 입력 폼에 치는 값만 보내기 전까지 여기서 들고 있는다.
+import './rich/chatskin.css';
 import { ChartView } from './rich/ChartView';
 import { loadResume, saveResume } from '@/lib/resume';
 import { keepPastReplies } from '@/lib/pastReplies';
@@ -275,7 +276,7 @@ function Waiting() {
 
 function Shell({ title, style, onRestart, children }: { title: string; style?: React.CSSProperties; onRestart?: () => void; children: React.ReactNode }) {
   return (
-    <div className="page" style={style}>
+    <div className="page cs" style={style}>
       <div className="phone">
         <header className="band"><span className="word">{title}</span>{onRestart && <button type="button" onClick={onRestart} aria-label="처음부터 다시" title="처음부터 다시"><Icon name="refresh" size={18} /></button>}</header>
         <main className="sheet">{children}</main>
