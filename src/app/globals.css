@@ -1,12 +1,9 @@
-/* 챗봇 페이지(고객 화면) — 옅은 띠 위로 흰 종이가 올라오고, 고객 말은 알약, 봇 말은 넓은 회색 풍선.
-   색은 서버에서 받은 스킨(--brand 등)으로 덮어쓴다. 아래 값은 스킨이 없을 때의 기본값. */
+/* 챗봇 페이지(고객 화면, v3) — 밝은 바탕 하나에 강조색 번짐, 흰 말풍선 · 검정 고객 말풍선.
+   채팅창 안의 색은 components/rich/chatskin.css(.cs)가 정한다. 아래는 챗봇 목록 같은 바깥 화면의 값. */
 :root {
-  --brand: #0A78C2; --header-bg: #BCD7E4; --header-fg: #2F4A5A; --sheet-bg: #FFFFFF;
-  --bot-bg: #F4F4F5; --bot-fg: #18181B; --me-bg: #0A78C2; --me-fg: #FFFFFF;
-  --radius: 12px; --fs: 15px;
-  --ink: #18181B; --sub: #52525B; --faint: #6B6B74; --line: #8E8E96; --line-soft: #E4E4E7;
-  --ok: #0E7340; --error: #B42A18; --error-bg: #FDECEA;
-  --font: "Noto Sans KR Variable", "Noto Sans KR", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --brand: #0A6BAD; --ink: #191919; --sub: #5E5E5A; --faint: #6B6B66; --line: #C9C6BA; --line-soft: #E6E4DC;
+  --sheet-bg: #FFFFFF; --radius: 16px; --fs: 15px;
+  --font: "Pretendard Variable", "Pretendard", "Noto Sans KR Variable", "Noto Sans KR", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   color-scheme: light;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -20,33 +17,12 @@ button:disabled { cursor: default; }
 p { margin: 0; }
 
 .page { height: 100%; display: grid; place-items: center; }
-.phone { width: min(440px, 100%); height: min(860px, 100%); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); background: var(--header-bg); overflow: hidden; }
-@media (min-width: 480px) { .phone { border-radius: 22px; box-shadow: 0 18px 50px rgb(22 25 29 / 18%); height: min(860px, calc(100% - 40px)); } }
-
-/* 인사 */
-.intro { display: grid; gap: 18px; padding: 8px 4px 4px; }
-.hello { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.hello .big { font-size: 20px; font-weight: 700; line-height: 1.5; letter-spacing: -.015em; }
-.hello .big em { font-style: normal; color: var(--brand); }
-.hello .sub { margin-top: 2px; font-size: 16px; font-weight: 600; line-height: 1.6; color: var(--faint); }
-.hello svg { flex: none; }
-.menus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.menus button { display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet-bg); text-align: left; font-size: 15px; }
-.menus button:hover { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 5%, var(--sheet-bg)); }
-.menus .mi { color: var(--brand); display: grid; }
-
-
-/* 첫 화면 둘러보기 — 고객이 처음 말하기 전까지만 보인다 */
-.tryguide { display: grid; gap: 8px; padding: 12px 14px; border: 1px dashed color-mix(in srgb, var(--brand) 45%, var(--line)); border-radius: var(--radius); background: color-mix(in srgb, var(--brand) 4%, var(--sheet-bg)); }
-.tryguide .tg-title { font-size: 14px; font-weight: 700; color: var(--brand); }
-.tryguide ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
-.tryguide li { font-size: 14px; }
-.tryguide li b, .tryguide li span { display: block; }
-.tryguide li .trychip { display: block; }
-.tryguide li::marker { color: var(--brand); font-weight: 700; }
-.tryguide li span { margin-top: 2px; color: var(--sub); font-size: 13.5px; line-height: 1.5; }
-.trychip { margin-top: 3px; max-width: 100%; min-height: 34px; padding: 4px 12px; border: 1px solid var(--brand); border-radius: 999px; background: var(--sheet-bg); color: var(--brand); font-size: 13.5px; text-align: left; }
-.trychip:not(:disabled):hover { background: var(--brand); color: #fff; }
+.phone { width: min(440px, 100%); height: min(860px, 100%); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden;
+  background: radial-gradient(120% 30% at 85% 0%, var(--acc-glow, #EEF2F4) 0%, transparent 70%), var(--page, #FAFAF7); }
+/* 첫 화면은 번짐 두 겹 */
+.phone.home { background: radial-gradient(120% 55% at 85% 0%, var(--acc-glow) 0%, transparent 62%), radial-gradient(90% 45% at 0% 8%, color-mix(in srgb, var(--acc) 16%, #FFFFFF) 0%, transparent 60%), var(--page); }
+.phone .sheet { background: transparent; }
+@media (min-width: 480px) { .phone { border-radius: 28px; box-shadow: 0 18px 50px rgb(22 25 29 / 18%); height: min(860px, calc(100% - 40px)); } }
 
 /* 카드(입력 폼 · 목록) */
 .card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--sheet-bg); overflow: hidden; }
@@ -79,26 +55,24 @@ p { margin: 0; }
 /* 목록 — 틀(세로 · 가로로 넘기기 · 바둑판)은 components/rich/rich.css, 카드 모양은 관리자 CSS. 말풍선 칸에 맞춰 폭을 정한다 */
 
 /* 확인 막대 — 대화를 지우거나 하던 입력을 두고 갈 때 한 번 묻는다 */
-.cs .askbar { margin: 0 0 8px; padding: 10px 12px; border: 1px solid var(--line, #d4d7dc); border-radius: 12px; background: #fff; box-shadow: 0 4px 16px rgb(0 0 0 / .08); }
+.cs .askbar { margin: 0 0 4px; padding: 12px 14px; border: 1px solid var(--hair); border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
 .cs .askbar p { margin: 0 0 8px; font-size: 14px; }
 .cs .askbar div { display: flex; justify-content: flex-end; gap: 8px; }
-.cs .askbar .obtn.pri { background: var(--brand); border-color: var(--brand); color: #fff; }
 .cs .sysline.handoff { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .cs .sysline.handoff p { margin: 0; }
 
 /* 서버에 닿지 못한 말(UIUX 전수조사 C12) — 흐리게 남기고 [다시 보내기] */
-.cs .row.me.failed { flex-direction: column; align-items: flex-end; gap: 4px; }
 .cs .row.me.failed .bubble { opacity: .6; }
-.cs .failnote { font-size: 12px; color: var(--error, #c92a2a); }
+.cs .failnote { font-size: 12px; color: var(--error); }
 .cs .linkish { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 .cs .linkish:disabled { opacity: .5; cursor: default; }
 
-/* 휴대폰 가로 화면(C13) — 높이가 낮으면 머리줄 · 첫 인사를 줄여 대화가 보이는 높이를 늘린다 */
+/* 휴대폰 가로 화면(C13) — 높이가 낮으면 머리글 · 첫 인사를 줄여 대화가 보이는 높이를 늘린다 */
 @media (orientation: landscape) and (max-height: 500px) {
-  .cs .band { height: 36px; }
-  .cs .intro { gap: 8px; padding-top: 0; }
-  .cs .hello svg { display: none; }
-  .cs .hello .big { font-size: 16px; line-height: 1.4; }
-  .cs .hello .sub { font-size: 13px; }
-  .cs .tryguide { display: none; }
+  .cs .head { min-height: 44px; padding-top: 2px; padding-bottom: 2px; }
+  .cs .intro { gap: 8px; }
+  .cs .stage { display: none; }
+  .cs .hi .big { font-size: 17px; line-height: 1.4; }
+  .cs .hi .sub { font-size: 13px; }
+  .cs .foot { display: none; }
 }
