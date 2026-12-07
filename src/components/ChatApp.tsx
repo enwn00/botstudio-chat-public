@@ -99,6 +99,10 @@ export default function ChatApp({ botId }: { botId: string }) {
     return () => { alive = false; };
   }, [botId]);
 
+  // 브라우저 탭 제목은 봇 이름(스킨의 머리줄 이름이 있으면 그것)
+  const tabTitle = info ? info.skin.title || info.name : '';
+  useEffect(() => { if (tabTitle) document.title = tabTitle; }, [tabTitle]);
+
   const count = session ? session.view.messages.length : 0;
   const hint = useFitHint(inputRef, info?.skin.placeholder ?? '');
   useEffect(() => { const el = scrollRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); }, [count, notice]);
