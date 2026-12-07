@@ -30,6 +30,19 @@ test('대화는 챗봇 페이지와 같은 주소의 /runtime/v1 로만 부른�
   assert.equal(sent[0].headers['Content-Type'], 'application/json');
 });
 
+test('챗봇 주소의 ?start= 는 시작 코드로 함께 보내고, 없으면 빈 몸으로 연다', async () => {
+  const sent = fakeFetch(() => json({ sessionId: 's1', release: 3, messages: [], wait: null, ended: false }, 201));
+  const g = globalThis as { window?: unknown };
+  g.window = { location: { search: '?start=event_dec' } };
+  try {
+    await startSession('b1');
+  } finally { delete g.window; }
+  await startSession('b1');
+
+  assert.deepEqual(JSON.parse(sent[0].body!), { startCode: 'event_dec' });
+  assert.deepEqual(JSON.parse(sent[1].body!), {});
+});
+
 test('입력은 종류와 값만 보낸다', async () => {
   const sent = fakeFetch(() => json({ messages: [], wait: null, ended: false }));
 

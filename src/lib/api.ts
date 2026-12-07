@@ -92,7 +92,9 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, ext
 export const fetchBots = () => call<BotCard[]>('GET', '/bots');
 export const fetchBot = (botId: string) => call<BotInfo>('GET', '/bots/' + encodeURIComponent(botId));
 /** 새 대화 — resumeToken 은 새로 고친 뒤 이 대화를 이어 받을 때만 쓴다(주소 · 콘솔에 남기지 않는다) */
-export const startSession = (botId: string) => call<View & { sessionId: string; release: number; resumeToken?: string }>('POST', `/bots/${encodeURIComponent(botId)}/sessions`, {});
+/** 시작 코드 — 챗봇 주소의 ?start=… . 실행 서비스가 그 코드의 시나리오로 대화를 연다(맞는 것이 없으면 기본 시작 인사) */
+export const startCodeOfUrl = (): string => (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('start')?.trim() ?? '');
+export const startSession = (botId: string, startCode = startCodeOfUrl()) => call<View & { sessionId: string; release: number; resumeToken?: string }>('POST', `/bots/${encodeURIComponent(botId)}/sessions`, startCode ? { startCode } : {});
 /** 새로 고친 뒤 대화 이어 받기 — 토큰이 틀리거나 대화가 없거나 오래됐으면 404 */
 export const resumeSession = (sessionId: string, token: string) => call<View & { sessionId: string; release: number }>('GET', `/sessions/${encodeURIComponent(sessionId)}`, undefined, { 'X-Resume-Token': token });
 export const sendInput = (sessionId: string, input: Input) => call<View>('POST', `/sessions/${encodeURIComponent(sessionId)}/input`, input);
