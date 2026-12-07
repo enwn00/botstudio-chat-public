@@ -93,6 +93,8 @@ export default function ChatApp({ botId }: { botId: string }) {
   /** 대화가 끝난(상담사에게 넘긴) 순간의 메시지 수 — 끝 안내 줄을 맨 아래가 아니라 그 자리에 둔다. 상담사 연결을 취소했는지 */
   const [endAt, setEndAt] = useState<number | null>(null);
   const [handoffCancelled, setHandoffCancelled] = useState(false);
+  /** 서버에 닿지 못한 고객의 말 — 사라지지 않게 말풍선으로 남기고 [다시 보내기]를 붙인다 */
+  const [failed, setFailed] = useState<Input | null>(null);
   const [today] = useState(() => dateChip(new Date()));
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -135,7 +137,7 @@ export default function ChatApp({ botId }: { botId: string }) {
   const send = async (input: Input) => {
     if (busy || sending.current) return;
     sending.current = true;
-    setBusy(true); setNotice('');
+    setBusy(true); setNotice(''); setFailed(null);
     if (input.type === 'text' || input.type === 'choice') setStamps((prev) => [...prev, clock()]);
     try {
       // 보기 조회가 오가는 중이면 그것이 끝난 뒤 보낸다(같은 대화의 동시 입력은 409)
@@ -148,7 +150,10 @@ export default function ChatApp({ botId }: { botId: string }) {
     } catch (e) {
       setStamps((prev) => prev.slice(0, view.messages.filter((m) => m.type === 'user').length));
       if (e instanceof ApiError && e.status === 404) setError('대화가 끊겼어요. 다시 시작해 주세요.');
-      else setNotice(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.');
+      else {
+        setNotice(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.');
+        if (input.type === 'text' || input.type === 'choice') setFailed(input);
+      }
     }
     sending.current = false;
     setBusy(false);
@@ -185,7 +190,7 @@ export default function ChatApp({ botId }: { botId: string }) {
     if (busy || sending.current) return;
     sending.current = true;
     setBusy(true); setNotice(''); setAsk(null);
-    try { const started = await startSession(botId); keep(botId, started); show({ id: started.sessionId, view: started }); setStamps([]); setDraft({ key: '', values: {}, codes: {} }); setEdited({}); setMenuOpen(false); }
+    try { const started = await startSession(botId); keep(botId, started); show({ id: started.sessionId, view: started }); setStamps([]); setFailed(null); setDraft({ key: '', values: {}, codes: {} }); setEdited({}); setMenuOpen(false); }
     catch (e) { setNotice(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); }
     sending.current = false;
     setBusy(false);
@@ -261,6 +266,12 @@ export default function ChatApp({ botId }: { botId: string }) {
         {/* 문서로 답할 때는 언어 모델이 답을 만드느라 몇 초 걸릴 수 있다 */}
         {busy && <Waiting />}
         {/* 시나리오를 끝까지 마쳤을 때만 알린다 — 문서 답 · 간편 답변처럼 한 번 답하고 만 것에는 띄우지 않는다. 상담사에게 넘겼으면 「마쳤어요」가 아니라 넘겼다고 알린다 */}
+        {failed && (failed.type === 'text' || failed.type === 'choice') && (
+          <div className="row me failed">
+            <div className="bubble">{failed.type === 'text' ? failed.text : failed.label}</div>
+            <span className="failnote">보내지 못함 · <button type="button" className="linkish" disabled={busy} onClick={() => void send(failed)}>다시 보내기</button> · <button type="button" className="linkish" disabled={busy} onClick={() => setFailed(null)}>지우기</button></span>
+          </div>
+        )}
         {notice && <p className="sysline err" role="alert">{notice}</p>}
       </div>
       <div className="dock">

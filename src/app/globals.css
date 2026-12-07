@@ -85,3 +85,11 @@ p { margin: 0; }
 .cs .askbar .obtn.pri { background: var(--brand); border-color: var(--brand); color: #fff; }
 .cs .sysline.handoff { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .cs .sysline.handoff p { margin: 0; }
+
+/* 서버에 닿지 못한 말(UIUX 전수조사 C12) — 흐리게 남기고 [다시 보내기] */
+.cs .row.me.failed { flex-direction: column; align-items: flex-end; gap: 4px; }
+.cs .row.me.failed .bubble { opacity: .6; }
+.cs .failnote { font-size: 12px; color: var(--error, #c92a2a); }
+.cs .linkish { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.cs .linkish:disabled { opacity: .5; cursor: default; }
+
