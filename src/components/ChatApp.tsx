@@ -17,10 +17,10 @@ type FormMessage = Extract<ViewMessage, { type: 'form' }>;
 import { FormView } from './form/FormView';
 import { createQueue } from './form/remote';
 import { editedAfter } from '@/lib/edited';
+import { mergeServer, type Draft } from '@/lib/draft';
 import { guideLines, pickTryItems, waitingText } from '@/lib/firstrun';
 import { fitHint } from '@/lib/hint';
 /** 기다리는 입력 폼에 고객이 치고 있는 값. key 가 달라지면(다른 폼이 오면) 비운다 */
-interface Draft { key: string; values: Record<string, string>; codes: Record<string, string> }
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -84,7 +84,7 @@ export default function ChatApp({ botId }: { botId: string }) {
   const [busy, setBusy] = useState(false);
   /** 고객이 보낸 말의 시각(보낸 차례대로) */
   const [stamps, setStamps] = useState<string[]>([]);
-  const [draft, setDraft] = useState<Draft>({ key: '', values: {}, codes: {} });
+  const [draft, setDraft] = useState<Draft>({ key: '', values: {}, codes: {}, base: {} });
   /** 서버가 오류를 알려 준 뒤 고객이 다시 손댄 항목 — 그 항목의 지난 오류 문구는 다음에 낼 때까지 숨긴다 */
   const [edited, setEdited] = useState<Record<string, boolean>>({});
   const [menuOpen, setMenuOpen] = useState(false);
@@ -190,7 +190,7 @@ export default function ChatApp({ botId }: { botId: string }) {
     if (busy || sending.current) return;
     sending.current = true;
     setBusy(true); setNotice(''); setAsk(null);
-    try { const started = await startSession(botId); keep(botId, started); show({ id: started.sessionId, view: started }); setStamps([]); setFailed(null); setDraft({ key: '', values: {}, codes: {} }); setEdited({}); setMenuOpen(false); }
+    try { const started = await startSession(botId); keep(botId, started); show({ id: started.sessionId, view: started }); setStamps([]); setFailed(null); setDraft({ key: '', values: {}, codes: {}, base: {} }); setEdited({}); setMenuOpen(false); }
     catch (e) { setNotice(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); }
     sending.current = false;
     setBusy(false);
@@ -204,8 +204,8 @@ export default function ChatApp({ botId }: { botId: string }) {
     setMenuOpen(false);
     setAsk({ text: `「${waitingForm.title || '입력 폼'}」 입력 중이에요. 그만두고 「${m.label}」 메뉴로 갈까요?`, ok: '메뉴로 가기', cancel: '계속 입력', run: () => say(m.say) });
   };
-  // 다른 폼이 오면 치던 값을 비우고, 같은 폼이면(문서로 답한 뒤 다시 내려온 경우 포함) 치던 값을 그대로 둔다
-  const active: Draft = waitingForm && draft.key === formKey(waitingForm) ? draft : { key: waitingForm ? formKey(waitingForm) : '', values: waitingForm ? { ...waitingForm.values } : {}, codes: {} };
+  // 다른 폼이 오면 치던 값을 비우고, 같은 폼이면(문서로 답한 뒤 다시 내려온 경우 포함) 치던 값을 그대로 둔다 — 서버가 말로 바꾼 칸은 고객이 손대지 않았으면 서버 값으로
+  const active: Draft = waitingForm && draft.key === formKey(waitingForm) ? mergeServer(draft, waitingForm.values) : { key: waitingForm ? formKey(waitingForm) : '', values: waitingForm ? { ...waitingForm.values } : {}, codes: {}, base: waitingForm ? { ...waitingForm.values } : {} };
 
   // 봇 배경색을 기본값(#F1F3F5)에서 바꾼 스킨만 봇 답을 말풍선으로 — 기본은 말풍선 없는 문서형
   const bubbled = (skin.botBg || '').toUpperCase() !== '#F1F3F5';
