@@ -82,6 +82,9 @@ p { margin: 0; }
 /* 버튼 */
 .obtn { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet-bg); font-size: 15px; }
 .obtn:hover { border-color: var(--brand); color: var(--brand); }
+/* 버려진 제안 · 지난 보기 — 회색으로 남고 눌리지 않는다 */
+.replies.past .obtn { background: var(--line-soft); color: var(--faint); border-color: var(--line-soft); cursor: default; }
+.replies.past .obtn:hover { border-color: var(--line-soft); color: var(--faint); }
 .links { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
 .lbtn { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 8px 14px; border: 1px solid var(--brand); border-radius: 10px; background: var(--sheet-bg); color: var(--brand); font-size: 15px; font-weight: 600; text-decoration: none; }
 .lbtn:hover { background: var(--brand); color: #fff; }
