@@ -99,7 +99,24 @@ export const fetchBot = (botId: string) => call<BotInfo>('GET', '/bots/' + encod
 /** 새 대화 — resumeToken 은 새로 고친 뒤 이 대화를 이어 받을 때만 쓴다(주소 · 콘솔에 남기지 않는다) */
 /** 시작 코드 — 챗봇 주소의 ?start=… . 실행 서비스가 그 코드의 시나리오로 대화를 연다(맞는 것이 없으면 기본 시작 인사) */
 export const startCodeOfUrl = (): string => (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('start')?.trim() ?? '');
-export const startSession = (botId: string, startCode = startCodeOfUrl()) => call<View & { sessionId: string; release: number; resumeToken?: string }>('POST', `/bots/${encodeURIComponent(botId)}/sessions`, startCode ? { startCode } : {});
+/**
+ * 고객 식별 토큰 — 고객사 서버가 서명해 챗봇 주소의 #ct=… 로 넘긴다(# 뒤는 서버 기록에 남지 않는다).
+ * 처음 읽을 때 주소에서 지우고(공유 · 방문 기록에 남지 않게) 이 창의 메모리에만 둔다 — [새 대화]도 같은 토큰으로 연다. 검증은 실행 서비스가 한다
+ */
+let heldCustomerToken = '';
+export function customerTokenOfUrl(): string {
+  if (heldCustomerToken || typeof window === 'undefined') return heldCustomerToken;
+  const hash = new URLSearchParams(String(window.location.hash ?? '').replace(/^#/, ''));
+  if (!hash.has('ct')) return '';
+  const token = hash.get('ct')?.trim() ?? '';
+  heldCustomerToken = token.length <= 600 ? token : '';
+  hash.delete('ct');
+  const rest = hash.toString();
+  window.history?.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${rest ? `#${rest}` : ''}`);
+  return heldCustomerToken;
+}
+export const startSession = (botId: string, startCode = startCodeOfUrl(), customerToken = customerTokenOfUrl()) =>
+  call<View & { sessionId: string; release: number; resumeToken?: string }>('POST', `/bots/${encodeURIComponent(botId)}/sessions`, { ...(startCode ? { startCode } : {}), ...(customerToken ? { customerToken } : {}) });
 /** 새로 고친 뒤 대화 이어 받기 — 토큰이 틀리거나 대화가 없거나 오래됐으면 404 */
 export const resumeSession = (sessionId: string, token: string) => call<View & { sessionId: string; release: number }>('GET', `/sessions/${encodeURIComponent(sessionId)}`, undefined, { 'X-Resume-Token': token });
 export const sendInput = (sessionId: string, input: Input) => call<View>('POST', `/sessions/${encodeURIComponent(sessionId)}/input`, input);

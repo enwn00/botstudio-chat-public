@@ -85,3 +85,17 @@ test('연결이 끊기면 기술 오류 대신 사람이 읽을 문장을 보인
 
   await assert.rejects(startSession('b1'), (error: unknown) => error instanceof ApiError && error.status === 0 && error.message === '잠시 연결이 원활하지 않아요. 조금 뒤에 다시 시도해 주세요.');
 });
+
+test('챗봇 주소의 #ct= 는 고객 식별 토큰으로 보내고, 읽자마자 주소에서 지운 뒤 [새 대화]에도 같은 토큰을 쓴다(시연 요청 14)', async () => {
+  const sent = fakeFetch(() => json({ sessionId: 's1', release: 3, messages: [], wait: null, ended: false }, 201));
+  const g = globalThis as { window?: unknown };
+  const replaced: string[] = [];
+  g.window = { location: { search: '?start=event_dec', hash: '#ct=abc.def&x=1', pathname: '/b1' }, history: { state: null, replaceState: (_s: unknown, _t: string, url: string) => replaced.push(url) } };
+  try {
+    await startSession('b1');
+    await startSession('b1');
+  } finally { delete g.window; }
+  assert.deepEqual(JSON.parse(sent[0].body!), { startCode: 'event_dec', customerToken: 'abc.def' });
+  assert.deepEqual(replaced, ['/b1?start=event_dec#x=1'], '토큰은 주소에서 한 번 지운다');
+  assert.equal(JSON.parse(sent[1].body!).customerToken, 'abc.def');
+});
