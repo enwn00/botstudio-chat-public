@@ -9,8 +9,6 @@ export interface Skin {
   preset: string; brand: string; headerBg: string; headerFg: string; sheetBg: string;
   botBg: string; botFg: string; meBg: string; meFg: string;
   radius: number; fontSize: 'sm' | 'md' | 'lg'; avatar: string; title: string; showTime: boolean; placeholder: string;
-  /** 머리글 로고 주소(png · jpg · webp). 없으면 이름만 */
-  logo?: string;
 }
 /** desc 는 첫 화면 바로가기의 한 줄 설명(16자) */
 export interface IntroMenu { label: string; say: string; icon?: string; desc?: string }
@@ -22,7 +20,9 @@ export interface Intro { use: boolean; greeting: string; highlight: string; sub:
 /** notice 는 공개 데모에서 띄우는 안내(실행 서비스의 DEMO_NOTICE). 없으면 띄우지 않는다 */
 /** docs 는 공개된 지식 문서 수(서버가 알려 줄 때만) — 0 이면 첫 화면 안내에서 「문서에서 찾아 답해요」를 뺀다.
  *  handoffMock 은 상담사 연결이 흉내인지 — true 일 때만 「시연 환경이라 실제 상담사는 연결되지 않아요」를 보인다 */
-export interface BotInfo { id: string; name: string; release: number; skin: Skin; intro: Intro; notice?: string; docs?: number; handoffMock?: boolean }
+/** logo 는 머리글 로고(실행 서비스가 내주는 그림 주소와 크기). 없으면 null 이거나 빠진다 */
+export interface BotLogo { url: string; width: number; height: number }
+export interface BotInfo { id: string; name: string; release: number; skin: Skin; intro: Intro; notice?: string; docs?: number; handoffMock?: boolean; logo?: BotLogo | null }
 /** public 은 고객에게 내놓은 봇인지(실행 서비스가 정한다 — 웹 채팅 채널이 있는 봇) */
 export interface BotCard { id: string; name: string; channels: string[]; public: boolean }
 

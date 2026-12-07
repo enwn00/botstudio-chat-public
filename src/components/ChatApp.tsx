@@ -255,7 +255,7 @@ export default function ChatApp({ botId }: { botId: string }) {
   const menuButton = (m: IntroMenu) => <button key={m.label} type="button" disabled={busy} onClick={() => menuSay(m)}><span className="mi"><Icon name={m.icon || 'help'} /></span><em>{m.label}{m.desc && <small>{m.desc}</small>}</em></button>;
 
   return (
-    <Shell title={botName} logo={safeLogo(skin.logo)} home={home} style={vars} onBack={home ? undefined : askRestart} onAgent={() => say('상담사 연결해 주세요')} busy={busy}>
+    <Shell title={botName} logo={safeLogo(info.logo?.url)} home={home} style={vars} onBack={home ? undefined : askRestart} onAgent={() => say('상담사 연결해 주세요')} busy={busy}>
       <div className="scroll" ref={scrollRef}>
         {info.notice && <p className="demo-notice" role="note">{info.notice}</p>}
         {home && intro.use ? (
