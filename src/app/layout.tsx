@@ -5,7 +5,8 @@ import "@fontsource-variable/noto-sans-kr";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "챗봇", description: "궁금한 점을 물어보세요" };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
+// 챗봇은 늘 밝은 화면이다(4-U 결정) — 색은 봇마다 스킨이 정하고, 기기의 어두운 모드는 따르지 않는다. 브라우저에도 밝은 화면이라고 알린다
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", colorScheme: "light" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

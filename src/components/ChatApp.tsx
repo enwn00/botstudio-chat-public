@@ -6,7 +6,8 @@ import './rich/chatskin.css';
 import { ChartView } from './rich/ChartView';
 import { loadResume, saveResume } from '@/lib/resume';
 import { keepPastReplies } from '@/lib/pastReplies';
-import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { ApiError, fetchBot, resumeSession, sendInput, startSession, type BotInfo, type Input, type IntroGuide, type IntroMenu, type View, type ViewMessage } from '@/lib/api';
 import { BotFace, Icon } from './icons';
 import { ListView } from './rich/ListView';
@@ -55,21 +56,30 @@ function useFitHint(ref: React.RefObject<HTMLInputElement | null>, text: string)
 function keep(botId: string, started: { sessionId: string; resumeToken?: string }) {
   saveResume(botId, started.resumeToken ? { sessionId: started.sessionId, resumeToken: started.resumeToken } : null);
 }
-/** 새로 고친 뒤면 앞 대화를 이어 받고, 못 받으면(404 등) 새 대화를 연다 */
+/**
+ * 새로 고친 뒤면 앞 대화를 이어 받고, 못 받으면 새 대화를 연다. 연결이 잠깐 끊긴 것일 수 있어 한 번 더 해 보고,
+ * 그래도 못 받으면 lost 로 알려 화면이 「하던 대화가 끊겼다」고 안내하게 한다(하던 입력 폼이 소리 없이 사라지지 않게)
+ */
 async function openSession(botId: string) {
   const saved = loadResume(botId);
   if (saved) {
-    try { return { ...(await resumeSession(saved.sessionId, saved.resumeToken)), sessionId: saved.sessionId }; } catch { saveResume(botId, null); }
+    for (let tries = 0; tries < 2; tries++) {
+      try { return { ...(await resumeSession(saved.sessionId, saved.resumeToken)), sessionId: saved.sessionId, lost: false }; }
+      catch (e) { if (e instanceof ApiError && e.status >= 400 && e.status < 500) break; }
+    }
+    saveResume(botId, null);
   }
   const started = await startSession(botId);
   keep(botId, started);
-  return started;
+  return { ...started, lost: !!saved };
 }
 
 export default function ChatApp({ botId }: { botId: string }) {
   const [info, setInfo] = useState<BotInfo | null>(null);
   const [session, setSession] = useState<{ id: string; view: View } | null>(null);
   const [error, setError] = useState('');
+  /** 봇이 없는 주소(404)면 다시 해도 같으므로 [다시 시도] 대신 목록으로 가는 길을 보인다 */
+  const [missing, setMissing] = useState(false);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   /** 고객이 보낸 말의 시각(보낸 차례대로) */
@@ -78,40 +88,56 @@ export default function ChatApp({ botId }: { botId: string }) {
   /** 서버가 오류를 알려 준 뒤 고객이 다시 손댄 항목 — 그 항목의 지난 오류 문구는 다음에 낼 때까지 숨긴다 */
   const [edited, setEdited] = useState<Record<string, boolean>>({});
   const [menuOpen, setMenuOpen] = useState(false);
+  /** 화면 아래 확인 막대 — 대화를 지우거나 하던 입력을 두고 갈 때 한 번 묻는다 */
+  const [ask, setAsk] = useState<Ask | null>(null);
+  /** 대화가 끝난(상담사에게 넘긴) 순간의 메시지 수 — 끝 안내 줄을 맨 아래가 아니라 그 자리에 둔다. 상담사 연결을 취소했는지 */
+  const [endAt, setEndAt] = useState<number | null>(null);
+  const [handoffCancelled, setHandoffCancelled] = useState(false);
+  /** 서버에 닿지 못한 고객의 말 — 사라지지 않게 말풍선으로 남기고 [다시 보내기]를 붙인다 */
+  const [failed, setFailed] = useState<Input | null>(null);
   const [today] = useState(() => dateChip(new Date()));
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   // 같은 대화에 입력을 한 번에 하나씩 보낸다(보기 조회 · 낸 값 · 나가기 · 말). 받은 응답이 보낼 때의 대화에 대한 것인지는 live 로 견준다
   const [queue] = useState(createQueue);
   const live = useRef<{ id: string; view: View } | null>(null);
+  // 보내는 중 잠금 — busy 는 다음 그리기 때 바뀌어, 빠르게 두 번 누르면 둘 다 지나간다. 이 값은 바로 바뀐다
+  const sending = useRef(false);
   const show = (next: { id: string; view: View }) => {
     // 같은 대화면 앞 화면의 단추를 지난 단추로 남긴다(버려진 제안이 사라지지 않게)
     const prev = live.current?.id === next.id ? live.current.view : undefined;
     const kept = { ...next, view: keepPastReplies(prev, next.view) };
+    const ended = (v?: View) => !!v && !!(v.closed ?? v.ended);
+    if (ended(kept.view) && (!prev || !ended(prev))) { setEndAt(kept.view.messages.length); setHandoffCancelled(false); }
     live.current = kept; setSession(kept);
   };
 
   useEffect(() => {
     let alive = true;
     Promise.all([fetchBot(botId), openSession(botId)])
-      .then(([bot, started]) => { if (alive) { setInfo(bot); const first = { id: started.sessionId, view: started }; live.current = first; setSession(first); } })
-      .catch((e: unknown) => { if (alive) setError(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); });
+      .then(([bot, started]) => { if (alive) { setInfo(bot); const first = { id: started.sessionId, view: started }; live.current = first; setSession(first); if (started.closed ?? started.ended) setEndAt(started.messages.length); if (started.lost) setNotice('앞에서 하던 대화를 이어 받지 못해 새 대화를 열었어요. 입력하던 것이 있었다면 처음부터 다시 해 주세요.'); } })
+      .catch((e: unknown) => { if (alive) { setError(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); setMissing(e instanceof ApiError && e.status === 404); } });
     return () => { alive = false; };
   }, [botId]);
+
+  // 브라우저 탭 제목은 봇 이름(스킨의 머리줄 이름이 있으면 그것)
+  const tabTitle = info ? info.skin.title || info.name : '';
+  useEffect(() => { if (tabTitle) document.title = tabTitle; }, [tabTitle]);
 
   const count = session ? session.view.messages.length : 0;
   const hint = useFitHint(inputRef, info?.skin.placeholder ?? '');
   useEffect(() => { const el = scrollRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); }, [count, notice]);
 
-  if (error) return <Shell title="챗봇"><div className="state"><Icon name="alert" size={28} /><p>{error}</p><button className="obtn" onClick={() => location.reload()}>다시 시도</button></div></Shell>;
+  if (error) return <Shell title="챗봇"><div className="state"><Icon name="alert" size={28} /><p>{error}</p>{!missing && <button className="obtn" onClick={() => location.reload()}>다시 시도</button>}<Link className="obtn" href="/">챗봇 목록으로</Link></div></Shell>;
   if (!info || !session) return <Shell title="챗봇"><div className="state"><span className="spinner" aria-label="불러오는 중" /></div></Shell>;
 
   const { skin, intro } = info, { view } = session;
 
   /** 입력 하나를 보내고 받은 모습으로 바꾼다 */
   const send = async (input: Input) => {
-    if (busy) return;
-    setBusy(true); setNotice('');
+    if (busy || sending.current) return;
+    sending.current = true;
+    setBusy(true); setNotice(''); setFailed(null);
     if (input.type === 'text' || input.type === 'choice') setStamps((prev) => [...prev, clock()]);
     try {
       // 보기 조회가 오가는 중이면 그것이 끝난 뒤 보낸다(같은 대화의 동시 입력은 409)
@@ -124,8 +150,12 @@ export default function ChatApp({ botId }: { botId: string }) {
     } catch (e) {
       setStamps((prev) => prev.slice(0, view.messages.filter((m) => m.type === 'user').length));
       if (e instanceof ApiError && e.status === 404) setError('대화가 끊겼어요. 다시 시작해 주세요.');
-      else setNotice(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.');
+      else {
+        setNotice(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.');
+        if (input.type === 'text' || input.type === 'choice') setFailed(input);
+      }
     }
+    sending.current = false;
     setBusy(false);
   };
   /**
@@ -150,16 +180,30 @@ export default function ChatApp({ botId }: { botId: string }) {
     return true;
   });
   const say = (text: string) => { setMenuOpen(false); if (text.trim()) void send({ type: 'text', text }); };
+  /** [처음으로] — 고객이 한 말이 있으면 지우기 전에 묻는다 */
+  const askRestart = () => {
+    if (!view.messages.some((m) => m.type === 'user')) { void restart(); return; }
+    setMenuOpen(false);
+    setAsk({ text: '지금까지의 대화를 지우고 처음으로 돌아갈까요?', ok: '처음으로', cancel: '대화 계속하기', run: () => void restart() });
+  };
   const restart = async () => {
-    if (busy) return;
-    setBusy(true); setNotice('');
-    try { const started = await startSession(botId); keep(botId, started); show({ id: started.sessionId, view: started }); setStamps([]); setDraft({ key: '', values: {}, codes: {} }); setEdited({}); setMenuOpen(false); }
+    if (busy || sending.current) return;
+    sending.current = true;
+    setBusy(true); setNotice(''); setAsk(null);
+    try { const started = await startSession(botId); keep(botId, started); show({ id: started.sessionId, view: started }); setStamps([]); setFailed(null); setDraft({ key: '', values: {}, codes: {} }); setEdited({}); setMenuOpen(false); }
     catch (e) { setNotice(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); }
+    sending.current = false;
     setBusy(false);
   };
 
   const waiting = view.wait ? view.messages.find((m) => m.index === view.wait!.index) : undefined;
   const waitingForm = waiting?.type === 'form' ? waiting : undefined;
+  /** 빠른 메뉴 — 입력 폼을 채우는 중이면 다른 시나리오로 가기 전에 묻는다(그냥 묻는 말은 답한 뒤 폼으로 돌아오므로 묻지 않는다) */
+  const menuSay = (m: IntroMenu) => {
+    if (!waitingForm) { say(m.say); return; }
+    setMenuOpen(false);
+    setAsk({ text: `「${waitingForm.title || '입력 폼'}」 입력 중이에요. 그만두고 「${m.label}」 메뉴로 갈까요?`, ok: '메뉴로 가기', cancel: '계속 입력', run: () => say(m.say) });
+  };
   // 다른 폼이 오면 치던 값을 비우고, 같은 폼이면(문서로 답한 뒤 다시 내려온 경우 포함) 치던 값을 그대로 둔다
   const active: Draft = waitingForm && draft.key === formKey(waitingForm) ? draft : { key: waitingForm ? formKey(waitingForm) : '', values: waitingForm ? { ...waitingForm.values } : {}, codes: {} };
 
@@ -168,8 +212,34 @@ export default function ChatApp({ botId }: { botId: string }) {
   const vars = { '--brand': skin.brand, '--header-bg': skin.headerBg, '--header-fg': skin.headerFg, '--sheet-bg': skin.sheetBg, '--bot-bg': skin.botBg, '--bot-fg': skin.botFg, '--me-bg': skin.meBg, '--me-fg': skin.meFg, '--radius': skin.radius + 'px', '--fs': ({ sm: 14, md: 15, lg: 16.5 }[skin.fontSize] ?? 15) + 'px' } as React.CSSProperties;
   let mine = -1;
 
+  /** 메시지 하나 그리기 — 고객 말의 시각은 보낸 차례(mine)로 짝짓는다 */
+  const draw = (m: ViewMessage) => {
+    if (m.type === 'user') { mine++; return <div key={m.index} className="row me">{skin.showTime && stamps[mine] && <span className="time">{stamps[mine]}</span>}<div className="bubble">{m.text}</div></div>; }
+    if (m.type === 'notice') return <p key={m.index} className="sysline">{m.text}</p>;
+    if (m.type === 'form') {
+      const markEdited = (key: string) => setEdited((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+      return (
+        <FormView key={m.index} m={m} active={m === waitingForm} busy={busy} edited={edited} send={send} loadOptions={loadOptions} searchAddress={searchAddress} autoKey={`${session.id}:${m.index}`}
+          values={active.values} codes={active.codes}
+          onValue={(key, v) => { markEdited(key); setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), values: { ...(d.key === active.key ? d.values : active.values), [key]: v } })); }}
+          onCode={(key, c) => setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), codes: { ...(d.key === active.key ? d.codes : {}), [key]: c } }))} />
+      );
+    }
+    if (m.type === 'chart') return <div key={m.index} className="row chart"><ChartView m={m} /></div>;
+    if (m.type === 'web') return <div key={m.index} className="row web"><WebView m={m} autoKey={`${session.id}:${m.index}`} /></div>;
+    if (m.type === 'list') return <div key={m.index} className="row list"><ListView m={m} waiting={view.wait?.type === 'list' && view.wait.index === m.index} busy={busy} onPick={(index) => void send({ type: 'pick', index })} fontScale={FONT_SCALE[skin.fontSize] ?? 1} /></div>;
+    return (
+      <div key={m.index} className={'row bot' + (bubbled ? ' bubbled' : '')}>
+        <div className="b-id"><BotFace size={22} /><b>{skin.title || info.name}</b></div>
+        <div className="bubble">{m.text}{(m.sources?.length || m.source) && <span className="src">참고 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}</div>
+        {m.links && m.links.length > 0 && <div className="links">{m.links.filter((l) => /^https?:\/\//.test(l.url)).map((l) => <a key={l.url + l.label} className="lbtn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}<Icon name="chevron" size={16} /></a>)}</div>}
+        {m.replies && <div className={'replies' + (m.pastReplies || m.stale ? ' past' : '')}>{m.replies.map((r) => <button key={r} type="button" className="obtn" disabled={busy || m.pastReplies || m.stale} aria-disabled={m.pastReplies || m.stale || undefined} onClick={() => void send({ type: 'choice', label: r })}>{r}</button>)}</div>}
+      </div>
+    );
+  };
+
   return (
-    <Shell title={skin.title || info.name} style={vars} onRestart={() => void restart()}>
+    <Shell title={skin.title || info.name} style={vars} onRestart={askRestart}>
       <div className="scroll" ref={scrollRef}>
         {info.notice && <p className="demo-notice" role="note">{info.notice}</p>}
         <div className="datechip">{today}</div>
@@ -184,54 +254,38 @@ export default function ChatApp({ botId }: { botId: string }) {
             </div>
             {intro.menus.length > 0 && (
               <div className="menus">
-                {intro.menus.map((m) => <button key={m.label} type="button" disabled={busy} onClick={() => say(m.say)}><span className="mi"><Icon name={m.icon || 'help'} /></span>{m.label}</button>)}
+                {intro.menus.map((m) => <button key={m.label} type="button" disabled={busy} onClick={() => menuSay(m)}><span className="mi"><Icon name={m.icon || 'help'} /></span>{m.label}</button>)}
               </div>
             )}
           </section>
         )}
         {/* 처음 온 사람에게 무엇을 해 보면 되는지 — 고객이 처음 말하면 감춘다 */}
-        {!view.messages.some((m) => m.type === 'user') && <TryGuide menus={intro.use ? intro.menus : []} guide={intro.guide} busy={busy} say={say} />}
-        {view.messages.map((m) => {
-          if (m.type === 'user') { mine++; return <div key={m.index} className="row me">{skin.showTime && stamps[mine] && <span className="time">{stamps[mine]}</span>}<div className="bubble">{m.text}</div></div>; }
-          if (m.type === 'notice') return <p key={m.index} className="sysline">{m.text}</p>;
-          if (m.type === 'form') {
-            const markEdited = (key: string) => setEdited((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
-            return (
-              <FormView key={m.index} m={m} active={m === waitingForm} busy={busy} edited={edited} send={send} loadOptions={loadOptions} searchAddress={searchAddress} autoKey={`${session.id}:${m.index}`}
-                values={active.values} codes={active.codes}
-                onValue={(key, v) => { markEdited(key); setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), values: { ...(d.key === active.key ? d.values : active.values), [key]: v } })); }}
-                onCode={(key, c) => setDraft((d) => ({ ...active, ...(d.key === active.key ? d : {}), codes: { ...(d.key === active.key ? d.codes : {}), [key]: c } }))} />
-            );
-          }
-          if (m.type === 'chart') return <div key={m.index} className="row chart"><ChartView m={m} /></div>;
-          if (m.type === 'web') return <div key={m.index} className="row web"><WebView m={m} autoKey={`${session.id}:${m.index}`} /></div>;
-          if (m.type === 'list') return <div key={m.index} className="row list"><ListView m={m} waiting={view.wait?.type === 'list' && view.wait.index === m.index} busy={busy} onPick={(index) => void send({ type: 'pick', index })} fontScale={FONT_SCALE[skin.fontSize] ?? 1} /></div>;
-          return (
-            <div key={m.index} className={'row bot' + (bubbled ? ' bubbled' : '')}>
-              <div className="b-id"><BotFace size={22} /><b>{skin.title || info.name}</b></div>
-              <div className="bubble">{m.text}{(m.sources?.length || m.source) && <span className="src">참고 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}</div>
-              {m.links && m.links.length > 0 && <div className="links">{m.links.filter((l) => /^https?:\/\//.test(l.url)).map((l) => <a key={l.url + l.label} className="lbtn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}<Icon name="chevron" size={16} /></a>)}</div>}
-              {m.replies && <div className={'replies' + (m.pastReplies || m.stale ? ' past' : '')}>{m.replies.map((r) => <button key={r} type="button" className="obtn" disabled={busy || m.pastReplies || m.stale} aria-disabled={m.pastReplies || m.stale || undefined} onClick={() => void send({ type: 'choice', label: r })}>{r}</button>)}</div>}
-            </div>
-          );
-        })}
+        {!view.messages.some((m) => m.type === 'user') && <TryGuide menus={intro.use ? intro.menus : []} guide={intro.guide} docs={info.docs} busy={busy} say={say} />}
+        {view.messages.map((m, at) => <Fragment key={m.index}>{draw(m)}{(view.closed ?? view.ended) && endAt === at + 1 && <EndLine handoff={!!view.handoff} cancelled={handoffCancelled} onCancel={() => setHandoffCancelled(true)} />}</Fragment>)}
+        {(view.closed ?? view.ended) && (endAt === null || endAt > view.messages.length) && <EndLine handoff={!!view.handoff} cancelled={handoffCancelled} onCancel={() => setHandoffCancelled(true)} />}
         {/* 문서로 답할 때는 언어 모델이 답을 만드느라 몇 초 걸릴 수 있다 */}
         {busy && <Waiting />}
         {/* 시나리오를 끝까지 마쳤을 때만 알린다 — 문서 답 · 간편 답변처럼 한 번 답하고 만 것에는 띄우지 않는다. 상담사에게 넘겼으면 「마쳤어요」가 아니라 넘겼다고 알린다 */}
-        {(view.closed ?? view.ended) && <p className="sysline">{view.handoff ? '상담사에게 연결해 드렸어요. 잠시만 기다려 주세요.' : '더 궁금하신 점이 있으면 편하게 물어봐 주세요.'}</p>}
+        {failed && (failed.type === 'text' || failed.type === 'choice') && (
+          <div className="row me failed">
+            <div className="bubble">{failed.type === 'text' ? failed.text : failed.label}</div>
+            <span className="failnote">보내지 못함 · <button type="button" className="linkish" disabled={busy} onClick={() => void send(failed)}>다시 보내기</button> · <button type="button" className="linkish" disabled={busy} onClick={() => setFailed(null)}>지우기</button></span>
+          </div>
+        )}
         {notice && <p className="sysline err" role="alert">{notice}</p>}
       </div>
       <div className="dock">
+        {ask && <AskBar ask={ask} close={() => setAsk(null)} />}
         {menuOpen && (
           <div className="menusheet" id="quick-menu" role="group" aria-label="빠른 메뉴">
             {intro.menus.length > 0
-              ? <div className="menus">{intro.menus.map((m) => <button key={m.label} type="button" disabled={busy} onClick={() => say(m.say)}><span className="mi"><Icon name={m.icon || 'help'} /></span>{m.label}</button>)}</div>
+              ? <div className="menus">{intro.menus.map((m) => <button key={m.label} type="button" disabled={busy} onClick={() => menuSay(m)}><span className="mi"><Icon name={m.icon || 'help'} /></span>{m.label}</button>)}</div>
               : <p className="sysline">등록된 빠른 메뉴가 없어요. 궁금한 점을 아래에 입력해 주세요.</p>}
           </div>
         )}
         <div className="quick">
-          <button type="button" className="qbtn brand" disabled={busy} onClick={() => say('상담사 연결해 주세요')}><Icon name="headset" size={16} />상담사 채팅</button>
-          <button type="button" className="qbtn" disabled={busy} onClick={() => void restart()}><Icon name="home" size={16} />처음으로</button>
+          <button type="button" className="qbtn brand" disabled={busy} onClick={() => say('상담사 연결해 주세요')}><Icon name="headset" size={16} />상담사 연결</button>
+          <button type="button" className="qbtn" disabled={busy} onClick={askRestart}><Icon name="home" size={16} />처음으로</button>
         </div>
         <form className="inputbar" onSubmit={(e) => { e.preventDefault(); const el = inputRef.current; if (!el || !el.value.trim() || busy) return; const v = el.value; el.value = ''; say(v); el.focus(); }}>
           <button type="button" className="menubtn" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? '메뉴 닫기' : '메뉴 보기'} aria-expanded={menuOpen} aria-controls="quick-menu"><Icon name="menu" size={22} /><span>메뉴</span></button>
@@ -244,10 +298,13 @@ export default function ChatApp({ botId }: { botId: string }) {
 }
 
 /** 첫 화면 둘러보기 — 대화 흐름 · 문서 답 · 하던 일로 돌아오기를 한 번씩 해 보게 한다. 예는 봇의 시작 메뉴에서 고른다. 문구는 봇 설정(intro.guide)을 따른다 */
-function TryGuide({ menus, guide, busy, say }: { menus: IntroMenu[]; guide?: IntroGuide; busy: boolean; say: (text: string) => void }) {
+function TryGuide({ menus, guide, docs, busy, say }: { menus: IntroMenu[]; guide?: IntroGuide; docs?: number; busy: boolean; say: (text: string) => void }) {
   const { flow, question } = pickTryItems(menus);
-  const lines = guideLines(guide, flow?.label);
-  if (!lines) return null;
+  const all = guideLines(guide, flow?.label);
+  if (!all) return null;
+  // 봇에 있는 것만 안내한다 — 시나리오 메뉴가 없으면 「메뉴로 시작하기」 · 「입력하다가 딴 질문하기」를, 공개 문서가 0개면 「그냥 물어보기」를 뺀다
+  const lines = { ...all, flow: flow ? all.flow : '', resume: flow ? all.resume : '', ask: docs === 0 ? '' : all.ask };
+  if (!lines.flow && !lines.ask && !lines.resume) return null;
   const chip = (m: IntroMenu) => <button type="button" className="trychip" disabled={busy} onClick={() => say(m.say)}>{m.say}</button>;
   return (
     <section className="tryguide" aria-label={lines.title || '이렇게 해 보세요'}>
@@ -258,6 +315,33 @@ function TryGuide({ menus, guide, busy, say }: { menus: IntroMenu[]; guide?: Int
         {lines.resume && <li><b>입력하다가 딴 질문하기</b><span>{lines.resume}</span></li>}
       </ol>
     </section>
+  );
+}
+
+/** 대화가 끝났을 때의 안내 줄 — 상담사 연결은 시연이라 실제 상담사가 붙지 않는다고 밝히고, 연결을 취소할 수 있다 */
+function EndLine({ handoff, cancelled, onCancel }: { handoff: boolean; cancelled: boolean; onCancel: () => void }) {
+  if (!handoff) return <p className="sysline">더 궁금하신 점이 있으면 편하게 물어봐 주세요.</p>;
+  if (cancelled) return <p className="sysline">상담사 연결을 취소했어요. 궁금한 점은 이어서 물어봐 주세요.</p>;
+  return (
+    <div className="sysline handoff" role="status">
+      <span className="dots" aria-hidden="true"><i /><i /><i /></span>
+      <p>상담사 연결을 요청했어요. <b>시연 환경이라 실제 상담사는 연결되지 않아요.</b></p>
+      <button type="button" className="obtn" onClick={onCancel}>연결 취소</button>
+    </div>
+  );
+}
+
+/** 확인 막대의 내용 — run 은 [ok]를 눌렀을 때 */
+interface Ask { text: string; ok: string; cancel: string; run: () => void }
+/** 화면 아래 확인 막대 — 열리면 [ok]에 포커스, Esc 는 취소 */
+function AskBar({ ask, close }: { ask: Ask; close: () => void }) {
+  const okRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { okRef.current?.focus(); }, [ask]);
+  return (
+    <div className="askbar" role="alertdialog" aria-label="확인" onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
+      <p>{ask.text}</p>
+      <div><button type="button" className="obtn" onClick={close}>{ask.cancel}</button><button ref={okRef} type="button" className="obtn pri" onClick={() => { close(); ask.run(); }}>{ask.ok}</button></div>
+    </div>
   );
 }
 
@@ -278,7 +362,7 @@ function Shell({ title, style, onRestart, children }: { title: string; style?: R
   return (
     <div className="page cs" style={style}>
       <div className="phone">
-        <header className="band"><span className="word">{title}</span>{onRestart && <button type="button" onClick={onRestart} aria-label="처음부터 다시" title="처음부터 다시"><Icon name="refresh" size={18} /></button>}</header>
+        <header className="band"><span className="word">{title}</span>{onRestart && <button type="button" onClick={onRestart} aria-label="처음으로" title="처음으로"><Icon name="refresh" size={18} /></button>}</header>
         <main className="sheet">{children}</main>
       </div>
     </div>

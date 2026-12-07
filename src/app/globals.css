@@ -77,3 +77,28 @@ p { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .cs .scroll { scroll-behavior: auto; } .spinner { animation: none; } }
 
 /* 목록 — 틀(세로 · 가로로 넘기기 · 바둑판)은 components/rich/rich.css, 카드 모양은 관리자 CSS. 말풍선 칸에 맞춰 폭을 정한다 */
+
+/* 확인 막대 — 대화를 지우거나 하던 입력을 두고 갈 때 한 번 묻는다 */
+.cs .askbar { margin: 0 0 8px; padding: 10px 12px; border: 1px solid var(--line, #d4d7dc); border-radius: 12px; background: #fff; box-shadow: 0 4px 16px rgb(0 0 0 / .08); }
+.cs .askbar p { margin: 0 0 8px; font-size: 14px; }
+.cs .askbar div { display: flex; justify-content: flex-end; gap: 8px; }
+.cs .askbar .obtn.pri { background: var(--brand); border-color: var(--brand); color: #fff; }
+.cs .sysline.handoff { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.cs .sysline.handoff p { margin: 0; }
+
+/* 서버에 닿지 못한 말(UIUX 전수조사 C12) — 흐리게 남기고 [다시 보내기] */
+.cs .row.me.failed { flex-direction: column; align-items: flex-end; gap: 4px; }
+.cs .row.me.failed .bubble { opacity: .6; }
+.cs .failnote { font-size: 12px; color: var(--error, #c92a2a); }
+.cs .linkish { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.cs .linkish:disabled { opacity: .5; cursor: default; }
+
+/* 휴대폰 가로 화면(C13) — 높이가 낮으면 머리줄 · 첫 인사를 줄여 대화가 보이는 높이를 늘린다 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .cs .band { height: 36px; }
+  .cs .intro { gap: 8px; padding-top: 0; }
+  .cs .hello svg { display: none; }
+  .cs .hello .big { font-size: 16px; line-height: 1.4; }
+  .cs .hello .sub { font-size: 13px; }
+  .cs .tryguide { display: none; }
+}
