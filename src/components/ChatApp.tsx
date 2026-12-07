@@ -27,8 +27,8 @@ import { fitHint } from '@/lib/hint';
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const pad = (n: number) => String(n).padStart(2, '0');
 const dateChip = (d: Date) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} (${DOW[d.getDay()]})`;
-/** 이름 뒤 「과/와」 — 받침이 있으면 과 */
-const wa = (w: string) => { const c = w.charCodeAt(w.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '과' : '와'; };
+/** 이름 뒤 「과/와」 — 받침이 있으면 과. 끝의 괄호 덧말(「(비공식 시연)」)은 빼고 본다 */
+const wa = (w: string) => { const t = w.replace(/\s*[([（][^)\]）]*[)\]）]\s*$/, '').trim() || w; const c = t.charCodeAt(t.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '과' : '와'; };
 /** 예전 기본 안내 글 — 바꾸지 않은 봇은 「{봇 이름}에게 물어보세요」로 보인다 */
 const OLD_PLACEHOLDER = '궁금하신 내용을 입력해 주세요';
 /** 로고는 http(s) 주소나 이 사이트 경로만 그린다 */
