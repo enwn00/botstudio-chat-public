@@ -1,7 +1,7 @@
 // 첫 화면 안내(lib/firstrun.ts) — 시작 메뉴에서 둘러볼 예를 고르는 규칙과 답 기다림 문구.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GUIDE_DEFAULTS, guideLines, pickTryItems, waitingText } from '@/lib/firstrun';
+import { GUIDE_DEFAULTS, firstScreen, guideLines, pickTryItems, waitingText } from '@/lib/firstrun';
 
 const menu = (label: string, say: string) => ({ label, say });
 
@@ -47,4 +47,14 @@ test('안내 카드 문구 — 서버가 채워 보낸 guide 도 셋째 줄이 �
   assert.equal(guideLines({ ...GUIDE_DEFAULTS }, '예약')?.resume, `「예약」 ${GUIDE_DEFAULTS.resume}`);
   assert.equal(guideLines({ ...GUIDE_DEFAULTS, resume: '입력 중 질문도 돼요.' }, '예약')?.resume, '입력 중 질문도 돼요.');
   assert.equal(guideLines({ ...GUIDE_DEFAULTS })?.resume, GUIDE_DEFAULTS.resume);
+});
+
+test('인사 · 바로가기는 고객이 말한 뒤에도 남고, 둘러보기 안내만 감춘다', () => {
+  const before = firstScreen(true, [{ type: 'bot' }]);
+  assert.deepEqual(before, { intro: true, guide: true, talking: false });
+  const after = firstScreen(true, [{ type: 'bot' }, { type: 'user' }, { type: 'bot' }, { type: 'user' }]);
+  assert.equal(after.intro, true);
+  assert.equal(after.guide, false);
+  assert.equal(after.talking, true);
+  assert.equal(firstScreen(false, [{ type: 'user' }]).intro, false);
 });
