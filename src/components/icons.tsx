@@ -15,6 +15,8 @@ const PATHS: Record<string, React.ReactNode> = {
   send: <path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7z" />,
   menu: <><path d="M4 7h7M4 12h5M4 17h7" /><circle cx="16" cy="13" r="4" /><path d="m19 16 2.500 2.500" /></>,
   chevron: <path d="m6 9 6 6 6-6" />,
+  back: <path d="m15 5-7 7 7 7" />,
+  plus: <path d="M12 5v14M5 12h14" />,
   check: <path d="m5 12.500 4.500 4.500L19 7" />,
   alert: <><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.500h.01" /></>,
   refresh: <><path d="M20 11a8 8 0 1 0-2.300 6.300" /><path d="M20 5v6h-6" /></>,
@@ -22,15 +24,7 @@ const PATHS: Record<string, React.ReactNode> = {
 
 export function Icon({ name, size = 18 }: { name: string; size?: number }) { return svg(size, PATHS[name] ?? PATHS.help); }
 
-/** 봇 프로필 — 둥근 얼굴 하나. 색은 스킨의 대표색을 따른다. */
-export function BotFace({ size = 34 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
-      <circle cx="24" cy="24" r="24" fill="var(--brand)" />
-      <rect x="11" y="15" width="26" height="20" rx="9" fill="#fff" />
-      <circle cx="19" cy="24" r="2.400" fill="var(--brand)" /><circle cx="29" cy="24" r="2.400" fill="var(--brand)" />
-      <path d="M20 29.500c2.500 2 5.500 2 8 0" fill="none" stroke="var(--brand)" strokeWidth="2" strokeLinecap="round" />
-      <path d="M24 15v-4" stroke="#fff" strokeWidth="2.400" strokeLinecap="round" /><circle cx="24" cy="9.500" r="2.200" fill="#fff" />
-    </svg>
-  );
+/** 봇 얼굴(구슬) — 강조색 그러데이션에 눈 둘. 색은 chatskin.css 의 .orb 가 --acc 로 그린다 */
+export function BotFace({ size = 28, big = false }: { size?: number; big?: boolean }) {
+  return <span className={'orb' + (big ? ' big' : '')} style={{ '--s': size + 'px' } as React.CSSProperties} aria-hidden="true" />;
 }
