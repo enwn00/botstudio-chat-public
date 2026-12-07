@@ -140,4 +140,5 @@ p { margin: 0; }
 .row.list .lst-wrap { max-width: 340px; }
 .row.list .lst-wrap:has(.lst-carousel) { max-width: 100%; }
 .row.web { display: block; max-width: 100%; }
+.row.chart { display: block; max-width: 100%; min-width: 0; }
 .row.web .web-wrap { max-width: 360px; }

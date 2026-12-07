@@ -3,6 +3,7 @@
 // 이 화면에는 그래프도 엔진도 없다 — 말을 보내고, 봇이 한 말과 지금 기다리는 것을 받아 그리기만 한다.
 import type { ListMessage } from '@/components/rich/ListView';
 import type { WebMessage } from '@/components/rich/WebView';
+import type { ChartMessage } from '@/components/rich/ChartView';
 
 export interface Skin {
   preset: string; brand: string; headerBg: string; headerFg: string; sheetBg: string;
@@ -31,7 +32,8 @@ export type ViewMessage =
   | FormMessage
   /** 목록 — 관리자가 정한 틀로 그린 카드와 범위를 묶은 CSS(원래 항목 값은 오지 않는다). 그리기는 components/rich/ListView.tsx */
   | ListMessage
-  | WebMessage;
+  | WebMessage
+  | ChartMessage;
 
 /** 대화의 지금 모습 — 메시지 전체와, 고객의 답을 기다리는 메시지(wait.index 는 메시지의 index 값) */
 export interface View {
