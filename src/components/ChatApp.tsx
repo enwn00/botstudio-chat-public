@@ -2,6 +2,7 @@
 
 // 챗봇 페이지(고객 화면). 대화 실행 서비스에 말을 보내고, 받은 메시지를 그린다.
 // 시나리오를 실행하는 코드는 이 화면에 없다. 입력 폼에 치는 값만 보내기 전까지 여기서 들고 있는다.
+import { keepPastReplies } from '@/lib/pastReplies';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, fetchBot, sendInput, startSession, type BotInfo, type Input, type IntroGuide, type IntroMenu, type View, type ViewMessage } from '@/lib/api';
 import { BotFace, Icon } from './icons';
@@ -65,7 +66,12 @@ export default function ChatApp({ botId }: { botId: string }) {
   // 같은 대화에 입력을 한 번에 하나씩 보낸다(보기 조회 · 낸 값 · 나가기 · 말). 받은 응답이 보낼 때의 대화에 대한 것인지는 live 로 견준다
   const [queue] = useState(createQueue);
   const live = useRef<{ id: string; view: View } | null>(null);
-  const show = (next: { id: string; view: View }) => { live.current = next; setSession(next); };
+  const show = (next: { id: string; view: View }) => {
+    // 같은 대화면 앞 화면의 단추를 지난 단추로 남긴다(버려진 제안이 사라지지 않게)
+    const prev = live.current?.id === next.id ? live.current.view : undefined;
+    const kept = { ...next, view: keepPastReplies(prev, next.view) };
+    live.current = kept; setSession(kept);
+  };
 
   useEffect(() => {
     let alive = true;
@@ -186,7 +192,7 @@ export default function ChatApp({ botId }: { botId: string }) {
               <div className="b-id"><BotFace size={22} /><b>{skin.title || info.name}</b></div>
               <div className="bubble">{m.text}{(m.sources?.length || m.source) && <span className="src">참고 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}</div>
               {m.links && m.links.length > 0 && <div className="links">{m.links.filter((l) => /^https?:\/\//.test(l.url)).map((l) => <a key={l.url + l.label} className="lbtn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}<Icon name="chevron" size={16} /></a>)}</div>}
-              {m.replies && <div className="replies">{m.replies.map((r) => <button key={r} type="button" className="obtn" disabled={busy} onClick={() => void send({ type: 'choice', label: r })}>{r}</button>)}</div>}
+              {m.replies && <div className={'replies' + (m.pastReplies ? ' past' : '')}>{m.replies.map((r) => <button key={r} type="button" className="obtn" disabled={busy || m.pastReplies} aria-disabled={m.pastReplies || undefined} onClick={() => void send({ type: 'choice', label: r })}>{r}</button>)}</div>}
             </div>
           );
         })}
