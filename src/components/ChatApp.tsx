@@ -261,8 +261,8 @@ export default function ChatApp({ botId }: { botId: string }) {
         )}
         {/* 처음 온 사람에게 무엇을 해 보면 되는지 — 고객이 처음 말하면 감춘다 */}
         {!view.messages.some((m) => m.type === 'user') && <TryGuide menus={intro.use ? intro.menus : []} guide={intro.guide} docs={info.docs} busy={busy} say={say} />}
-        {view.messages.map((m, at) => <Fragment key={m.index}>{draw(m)}{(view.closed ?? view.ended) && endAt === at + 1 && <EndLine handoff={!!view.handoff} cancelled={handoffCancelled} onCancel={() => setHandoffCancelled(true)} />}</Fragment>)}
-        {(view.closed ?? view.ended) && (endAt === null || endAt > view.messages.length) && <EndLine handoff={!!view.handoff} cancelled={handoffCancelled} onCancel={() => setHandoffCancelled(true)} />}
+        {view.messages.map((m, at) => <Fragment key={m.index}>{draw(m)}{(view.closed ?? view.ended) && endAt === at + 1 && <EndLine handoff={!!view.handoff} mock={!!info.handoffMock} cancelled={handoffCancelled} onCancel={() => setHandoffCancelled(true)} />}</Fragment>)}
+        {(view.closed ?? view.ended) && (endAt === null || endAt > view.messages.length) && <EndLine handoff={!!view.handoff} mock={!!info.handoffMock} cancelled={handoffCancelled} onCancel={() => setHandoffCancelled(true)} />}
         {/* 문서로 답할 때는 언어 모델이 답을 만드느라 몇 초 걸릴 수 있다 */}
         {busy && <Waiting />}
         {/* 시나리오를 끝까지 마쳤을 때만 알린다 — 문서 답 · 간편 답변처럼 한 번 답하고 만 것에는 띄우지 않는다. 상담사에게 넘겼으면 「마쳤어요」가 아니라 넘겼다고 알린다 */}
@@ -318,14 +318,14 @@ function TryGuide({ menus, guide, docs, busy, say }: { menus: IntroMenu[]; guide
   );
 }
 
-/** 대화가 끝났을 때의 안내 줄 — 상담사 연결은 시연이라 실제 상담사가 붙지 않는다고 밝히고, 연결을 취소할 수 있다 */
-function EndLine({ handoff, cancelled, onCancel }: { handoff: boolean; cancelled: boolean; onCancel: () => void }) {
+/** 대화가 끝났을 때의 안내 줄 — 상담사 연결이 흉내(서버의 handoffMock)면 실제 상담사가 붙지 않는다고 밝히고, 연결을 취소할 수 있다 */
+function EndLine({ handoff, mock, cancelled, onCancel }: { handoff: boolean; mock: boolean; cancelled: boolean; onCancel: () => void }) {
   if (!handoff) return <p className="sysline">더 궁금하신 점이 있으면 편하게 물어봐 주세요.</p>;
   if (cancelled) return <p className="sysline">상담사 연결을 취소했어요. 궁금한 점은 이어서 물어봐 주세요.</p>;
   return (
     <div className="sysline handoff" role="status">
       <span className="dots" aria-hidden="true"><i /><i /><i /></span>
-      <p>상담사 연결을 요청했어요. <b>시연 환경이라 실제 상담사는 연결되지 않아요.</b></p>
+      <p>상담사 연결을 요청했어요.{mock && <> <b>시연 환경이라 실제 상담사는 연결되지 않아요.</b></>}</p>
       <button type="button" className="obtn" onClick={onCancel}>연결 취소</button>
     </div>
   );
