@@ -76,10 +76,12 @@ export type Input =
 /** 서버가 거절했다. status 409 는 「지금은 받을 수 없는 입력」, 404 는 없는 봇 · 끊긴 대화 */
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) { super(message); this.status = status; }
+  /** 다시 인증이 틀렸을 때(422 · 410) 남은 횟수 */
+  left?: number;
+  constructor(status: number, message: string, left?: number) { super(message); this.status = status; if (left !== undefined) this.left = left; }
 }
 
-async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, extra: Record<string, string> = {}): Promise<T> {
+async function call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, extra: Record<string, string> = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch('/runtime/v1' + path, {
@@ -91,7 +93,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, ext
     throw new ApiError(0, '잠시 연결이 원활하지 않아요. 조금 뒤에 다시 시도해 주세요.');
   }
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, typeof json?.message === 'string' ? json.message : `잠시 연결이 원활하지 않아요. (${res.status})`);
+  if (!res.ok) throw new ApiError(res.status, typeof json?.message === 'string' ? json.message : `잠시 연결이 원활하지 않아요. (${res.status})`, typeof json?.left === 'number' ? json.left : undefined);
   return json as T;
 }
 
@@ -117,7 +119,28 @@ export function customerTokenOfUrl(): string {
   return heldCustomerToken;
 }
 export const startSession = (botId: string, startCode = startCodeOfUrl(), customerToken = customerTokenOfUrl()) =>
-  call<View & { sessionId: string; release: number; resumeToken?: string }>('POST', `/bots/${encodeURIComponent(botId)}/sessions`, { ...(startCode ? { startCode } : {}), ...(customerToken ? { customerToken } : {}) });
+  call<View & { sessionId: string; release: number; resumeToken?: string; browserToken?: string; browserUntil?: string }>('POST', `/bots/${encodeURIComponent(botId)}/sessions`, { ...(startCode ? { startCode } : {}), ...(customerToken ? { customerToken } : {}) });
 /** 새로 고친 뒤 대화 이어 받기 — 토큰이 틀리거나 대화가 없거나 오래됐으면 404 */
 export const resumeSession = (sessionId: string, token: string) => call<View & { sessionId: string; release: number }>('GET', `/sessions/${encodeURIComponent(sessionId)}`, undefined, { 'X-Resume-Token': token });
-export const sendInput = (sessionId: string, input: Input) => call<View>('POST', `/sessions/${encodeURIComponent(sessionId)}/input`, input);
+/** 입력 — browserUntil 은 이 브라우저에서 이어 보는 봇이고 대화가 끝나지 않았을 때만 온다 */
+export const sendInput = (sessionId: string, input: Input) => call<View & { browserUntil?: string }>('POST', `/sessions/${encodeURIComponent(sessionId)}/input`, input);
+
+/* ── 이 브라우저에서 이어 보기(CH-1) ── */
+/** 이어 받은 대화 — resumeToken 은 이 탭의 새 탭 토큰(그 뒤 새로 고침은 이것으로) */
+export type Resumed = View & { sessionId: string; release: number; resumeToken?: string; browserUntil?: string };
+/** 인증한 대화라 지난 말 대신 다시 인증을 청한다. hint 는 가운데를 가린 번호(휴대폰일 때) */
+export interface ReauthNeeded { sessionId: string; reauth: { kind: 'phone' | 'idv'; hint?: string } }
+/** 다시 인증 진행 — send 뒤(sent · until · testCode), idv 뒤(state open · url), idv_status 가 아직 끝나지 않음(open · cancel · expired) */
+export interface ReauthStep { sessionId: string; reauth: { kind: 'phone' | 'idv'; hint?: string; sent?: true; until?: string; testCode?: string; state?: 'open' | 'cancel' | 'expired'; url?: string; left: number } }
+export type ReauthInput = { type: 'send' } | { type: 'check'; code: string } | { type: 'idv' } | { type: 'idv_status'; closed?: boolean };
+export const isReauth = (r: Resumed | ReauthNeeded | ReauthStep): r is ReauthNeeded | ReauthStep => 'reauth' in r && !!r.reauth;
+/** 고객 식별 토큰은 메모리에 든 것만 헤더로(주소 · 저장소에는 두지 않는다) */
+const browserHeaders = (browserToken: string, customerToken: string): Record<string, string> => ({ 'X-Browser-Token': browserToken, ...(customerToken ? { 'X-Customer-Token': customerToken } : {}) });
+/** 새 탭에서 브라우저 토큰으로 이어 받기 — 어긋나면 404 한 문장 */
+export const resumeBrowser = (sessionId: string, browserToken: string, customerToken = customerTokenOfUrl()) =>
+  call<Resumed | ReauthNeeded>('GET', `/sessions/${encodeURIComponent(sessionId)}`, undefined, browserHeaders(browserToken, customerToken));
+/** 다시 인증 — 틀림 422(left), 다 틀림 410(브라우저 토큰이 지워짐), 못 엶 404 */
+export const reauthSession = (sessionId: string, browserToken: string, input: ReauthInput, customerToken = customerTokenOfUrl()) =>
+  call<Resumed | ReauthStep>('POST', `/sessions/${encodeURIComponent(sessionId)}/reauth`, input, browserHeaders(browserToken, customerToken));
+/** [새 대화 시작] · [처음으로]로 떠날 때 옛 대화의 브라우저 이어 보기를 끊는다(대화는 남는다). 이미 없어도 204 */
+export const dropBrowser = (sessionId: string, resumeToken: string) => call<unknown>('DELETE', `/sessions/${encodeURIComponent(sessionId)}/browser`, undefined, { 'X-Resume-Token': resumeToken });
