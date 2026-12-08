@@ -250,12 +250,12 @@ export default function ChatApp({ botId }: { botId: string }) {
         <div className="b-id"><BotFace size={28} /><b>{botName}</b></div>
         <div className="bubble">{m.text}{(m.sources?.length || m.source) && <span className="src">참고 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}</div>
         {m.links && m.links.length > 0 && <div className="links">{m.links.filter((l) => /^https?:\/\//.test(l.url)).map((l) => <a key={l.url + l.label} className="lbtn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}<Icon name="chevron" size={16} /></a>)}</div>}
-        {m.replies && <div className={'replies' + (m.pastReplies || m.stale ? ' past' : '')}>{m.replies.map((r) => <button key={r} type="button" className="obtn" disabled={busy || m.pastReplies || m.stale} aria-disabled={m.pastReplies || m.stale || undefined} onClick={() => void send({ type: 'choice', label: r })}>{r}</button>)}</div>}
+        {m.replies && <div className={'replies' + (m.pastReplies || m.stale ? ' past' : '')}>{m.replies.map((r) => <button key={r} type="button" className="obtn chip" disabled={busy || m.pastReplies || m.stale} aria-disabled={m.pastReplies || m.stale || undefined} onClick={() => void send({ type: 'choice', label: r })}><Spark />{r}</button>)}</div>}
       </div>
     );
   };
 
-  const menuButton = (m: IntroMenu) => <button key={m.label} type="button" disabled={busy} onClick={() => menuSay(m)}><span className="mi"><Icon name={m.icon || 'help'} /></span><em>{m.label}</em></button>;
+  const menuButton = (m: IntroMenu) => <button key={m.label} type="button" disabled={busy} onClick={() => menuSay(m)}><Spark /><em>{m.label}</em></button>;
 
   return (
     <Shell title={botName} logo={safeLogo(info.logo?.url)} home={home} style={vars} onRestart={askRestart}>
@@ -386,4 +386,9 @@ function Shell({ title, logo, home = true, style, onRestart, children }: { title
       </div>
     </div>
   );
+}
+
+/** 누르는 것 표시 — 알약 모양 버튼 앞의 네 갈래 별(✦). 봇 말에는 붙지 않아 모양만으로 구분된다 */
+function Spark() {
+  return <svg className="spark" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c.5 4.2 3.8 7.5 8 8-4.2.5-7.5 3.8-8 8-.5-4.2-3.8-7.5-8-8 4.2-.5 7.5-3.8 8-8z" fill="currentColor" /></svg>;
 }
