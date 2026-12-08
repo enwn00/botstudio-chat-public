@@ -21,7 +21,8 @@ p { margin: 0; }
   background: radial-gradient(120% 30% at 85% 0%, var(--acc-glow, #EEF2F4) 0%, transparent 70%), var(--page, #FAFAF7); }
 /* 첫 화면은 번짐 두 겹 */
 .phone.home { background: radial-gradient(120% 55% at 85% 0%, var(--acc-glow) 0%, transparent 62%), radial-gradient(90% 45% at 0% 8%, color-mix(in srgb, var(--acc) 16%, #FFFFFF) 0%, transparent 60%), var(--page); }
-.phone .sheet { background: var(--sk-sheet-bg, transparent); }
+/* 본문은 따로 칠하지 않아 번짐이 머리에서 인사말 뒤까지 이어진다. 관리자가 본문 배경을 바꾼 봇만 그 색으로 칠한다(.cs .sheet 보다 앞서게 .cs 를 붙임) */
+.cs .phone .sheet { background: var(--sk-sheet-bg, transparent); }
 @media (min-width: 480px) { .phone { border-radius: 28px; box-shadow: 0 18px 50px rgb(22 25 29 / 18%); height: min(860px, calc(100% - 40px)); } }
 
 /* 카드(입력 폼 · 목록) */
