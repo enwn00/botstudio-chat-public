@@ -99,3 +99,23 @@ test('챗봇 주소의 #ct= 는 고객 식별 토큰으로 보내고, 읽자마�
   assert.deepEqual(replaced, ['/b1?start=event_dec#x=1'], '토큰은 주소에서 한 번 지운다');
   assert.equal(JSON.parse(sent[1].body!).customerToken, 'abc.def');
 });
+
+test('이어 보기 — 브라우저 토큰 · 고객 식별 토큰은 헤더로, 끊기는 탭 토큰으로 DELETE, 틀림의 남은 횟수', async () => {
+  const { resumeBrowser, reauthSession, dropBrowser } = await import('@/lib/api');
+  let sent = fakeFetch(() => new Response(JSON.stringify({ sessionId: 's', reauth: { kind: 'idv' } }), { status: 200 }));
+  await resumeBrowser('s 1', 'b'.repeat(43), 'ct-1');
+  assert.equal(sent[0].url, '/runtime/v1/sessions/s%201');
+  assert.equal(sent[0].headers['X-Browser-Token'], 'b'.repeat(43));
+  assert.equal(sent[0].headers['X-Customer-Token'], 'ct-1');
+  assert.equal(sent[0].headers['X-Resume-Token'], undefined);
+  sent = fakeFetch(() => new Response(JSON.stringify({ message: '인증번호가 맞지 않아요. 2번 더 시도할 수 있어요.', left: 2 }), { status: 422 }));
+  await assert.rejects(reauthSession('s', 'b'.repeat(43), { type: 'check', code: '000000' }, ''), (e: unknown) => e instanceof ApiError && e.status === 422 && e.left === 2);
+  assert.equal(sent[0].url, '/runtime/v1/sessions/s/reauth');
+  assert.equal(sent[0].body, '{"type":"check","code":"000000"}');
+  assert.equal(sent[0].headers['X-Customer-Token'], undefined, '#ct 가 없으면 싣지 않는다');
+  sent = fakeFetch(() => new Response(null, { status: 204 }));
+  await dropBrowser('s', 't'.repeat(43));
+  assert.equal(sent[0].method, 'DELETE');
+  assert.equal(sent[0].url, '/runtime/v1/sessions/s/browser');
+  assert.equal(sent[0].headers['X-Resume-Token'], 't'.repeat(43));
+});
