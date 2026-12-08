@@ -5,10 +5,13 @@
 import './rich/chatskin.css';
 import { ChartView } from './rich/ChartView';
 import { loadResume, saveResume } from '@/lib/resume';
+import { saveBrowser, touchBrowser } from '@/lib/browser';
+import { openSession, startFresh } from '@/lib/open';
+import { REAUTH_TEXT, ReauthCard, type ReauthDone } from './ReauthCard';
 import { keepPastReplies } from '@/lib/pastReplies';
 import Link from 'next/link';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { ApiError, fetchBot, resumeSession, sendInput, startSession, type BotInfo, type Input, type IntroGuide, type IntroMenu, type View, type ViewMessage } from '@/lib/api';
+import { ApiError, dropBrowser, fetchBot, sendInput, startSession, type BotInfo, type ReauthNeeded, type Input, type IntroGuide, type IntroMenu, type View, type ViewMessage } from '@/lib/api';
 import { BotFace, Icon } from './icons';
 import { isBubbled, skinVars } from './rich/accent';
 import { ListView } from './rich/ListView';
@@ -55,27 +58,8 @@ function useFitHint(ref: React.RefObject<HTMLInputElement | null>, text: string)
   return hint;
 }
 
-/** 새 대화의 이어 받기 정보를 저장한다(토큰이 없는 옛 서버면 지운다) */
-function keep(botId: string, started: { sessionId: string; resumeToken?: string }) {
-  saveResume(botId, started.resumeToken ? { sessionId: started.sessionId, resumeToken: started.resumeToken } : null);
-}
-/**
- * 새로 고친 뒤면 앞 대화를 이어 받고, 못 받으면 새 대화를 연다. 연결이 잠깐 끊긴 것일 수 있어 한 번 더 해 보고,
- * 그래도 못 받으면 lost 로 알려 화면이 「하던 대화가 끊겼다」고 안내하게 한다(하던 입력 폼이 소리 없이 사라지지 않게)
- */
-async function openSession(botId: string) {
-  const saved = loadResume(botId);
-  if (saved) {
-    for (let tries = 0; tries < 2; tries++) {
-      try { return { ...(await resumeSession(saved.sessionId, saved.resumeToken)), sessionId: saved.sessionId, lost: false }; }
-      catch (e) { if (e instanceof ApiError && e.status >= 400 && e.status < 500) break; }
-    }
-    saveResume(botId, null);
-  }
-  const started = await startSession(botId);
-  keep(botId, started);
-  return { ...started, lost: !!saved };
-}
+/** 새 대화 — 탭 토큰과 이 브라우저 기록을 그 대화로 바꾼다(시작 코드 ?start= 는 지금처럼 함께 보낸다) */
+const fresh = (botId: string) => startFresh(botId, { startSession: (b) => startSession(b) });
 
 export default function ChatApp({ botId }: { botId: string }) {
   const [info, setInfo] = useState<BotInfo | null>(null);
@@ -98,6 +82,12 @@ export default function ChatApp({ botId }: { botId: string }) {
   const [handoffCancelled, setHandoffCancelled] = useState(false);
   /** 서버에 닿지 못한 고객의 말 — 사라지지 않게 말풍선으로 남기고 [다시 보내기]를 붙인다 */
   const [failed, setFailed] = useState<Input | null>(null);
+  /** 새 탭에서 연 대화가 인증한 대화 — 지난 말 대신 다시 인증 카드(CHT-37) */
+  const [reauth, setReauth] = useState<{ sessionId: string; browserToken: string; need: ReauthNeeded['reauth'] } | null>(null);
+  /** 새 탭에서 이 브라우저 기록으로 이어 받았다 — 맨 위 안내 줄(CHT-36). 새로 고침 뒤(탭 토큰 길)에는 없다 */
+  const [resumedLine, setResumedLine] = useState(false);
+  /** 지금 대화가 이 브라우저 이어 보기 대상인가(그 대화의 id) — [처음으로] · [새 대화 시작]으로 떠날 때 끊는다 */
+  const browserSid = useRef<string | null>(null);
   const [today] = useState(() => dateChip(new Date()));
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -118,7 +108,17 @@ export default function ChatApp({ botId }: { botId: string }) {
   useEffect(() => {
     let alive = true;
     Promise.all([fetchBot(botId), openSession(botId)])
-      .then(([bot, started]) => { if (alive) { setInfo(bot); const first = { id: started.sessionId, view: started }; live.current = first; setSession(first); if (started.closed ?? started.ended) setEndAt(started.messages.length); if (started.lost) setNotice('앞에서 하던 대화를 이어 받지 못해 새 대화를 열었어요. 입력하던 것이 있었다면 처음부터 다시 해 주세요.'); } })
+      .then(([bot, opened]) => {
+        if (!alive) return;
+        setInfo(bot);
+        if (opened.kind === 'reauth') { setReauth({ sessionId: opened.sessionId, browserToken: opened.browserToken, need: opened.need }); return; }
+        const started = opened.view;
+        const first = { id: started.sessionId, view: started }; live.current = first; setSession(first);
+        browserSid.current = opened.browser ? started.sessionId : null;
+        setResumedLine(opened.resumed);
+        if (started.closed ?? started.ended) setEndAt(started.messages.length);
+        if (opened.lost) setNotice('앞에서 하던 대화를 이어 받지 못해 새 대화를 열었어요. 입력하던 것이 있었다면 처음부터 다시 해 주세요.');
+      })
       .catch((e: unknown) => { if (alive) { setError(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); setMissing(e instanceof ApiError && e.status === 404); } });
     return () => { alive = false; };
   }, [botId]);
@@ -141,9 +141,46 @@ export default function ChatApp({ botId }: { botId: string }) {
   const [adjSeen, setAdjSeen] = useState<unknown>(null);
   if (adjForm && adjSeen !== adjForm) { setAdjSeen(adjForm); setDraft((d) => (d.key === formKey(adjForm) ? applyAdjusted(d, adjForm.values, adjForm.adjusted) : d)); }
   if (error) return <Shell title="챗봇"><div className="state"><Icon name="alert" size={28} /><p>{error}</p>{!missing && <button className="obtn" onClick={() => location.reload()}>다시 시도</button>}<Link className="obtn" href="/">챗봇 목록으로</Link></div></Shell>;
-  if (!info || !session) return <Shell title="챗봇"><div className="state"><span className="spinner" aria-label="불러오는 중" /></div></Shell>;
+  if (!info || (!session && !reauth)) return <Shell title="챗봇"><div className="state"><span className="spinner" aria-label="불러오는 중" /></div></Shell>;
 
-  const { skin, intro } = info, { view } = session;
+  // 색은 강조색 하나에서 자동 값을 만들고(accent.ts), 관리자가 바꾼 스킨 색 칸 · 둥글기는 그 위에 얹는다(v3 전과 같은 동작)
+  const { skin, intro } = info;
+  const vars = { ...skinVars(skin), '--fs': ({ sm: 14, md: 15, lg: 16.5 }[skin.fontSize] ?? 15) + 'px' } as React.CSSProperties;
+  /** 이어 받은 대화를 그린다 — 새 탭이면 안내 줄 */
+  const showResumed = (v: View & { sessionId: string }, browser: boolean) => {
+    show({ id: v.sessionId, view: v }); setEndAt((v.closed ?? v.ended) ? v.messages.length : null);
+    browserSid.current = browser ? v.sessionId : null; setResumedLine(true);
+  };
+  /** 새 대화로 — 다시 인증 카드의 [새 대화 시작] · 다 틀림 · 못 엶 */
+  const leaveReauth = async (text: string) => {
+    if (busy || sending.current) return;
+    sending.current = true; setBusy(true); setNotice('');
+    saveBrowser(botId, null);
+    try { const f = await fresh(botId); setReauth(null); show({ id: f.view.sessionId, view: f.view }); setEndAt(null); browserSid.current = f.browser ? f.view.sessionId : null; setResumedLine(false); if (text) setNotice(text); }
+    catch (e) { setNotice(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); }
+    sending.current = false; setBusy(false);
+  };
+  const reauthDone = (d: ReauthDone) => {
+    if (!reauth) return;
+    if (!d.ok) { void leaveReauth(d.failed ? REAUTH_TEXT.failed : ''); return; }
+    const v = d.view;
+    if (v.resumeToken) saveResume(botId, { sessionId: reauth.sessionId, resumeToken: v.resumeToken });
+    const browser = touchBrowser(botId, reauth.sessionId, v.browserUntil);
+    setReauth(null);
+    showResumed({ ...v, sessionId: reauth.sessionId }, browser);
+  };
+  if (reauth || !session) {
+    return (
+      <Shell title={skin.title || info.name} logo={safeLogo(info.logo?.url)} home={false} style={vars}>
+        <div className="scroll" ref={scrollRef}>
+          {reauth && <ReauthCard sessionId={reauth.sessionId} browserToken={reauth.browserToken} need={reauth.need} busyOutside={busy} onDone={reauthDone} onFresh={() => void leaveReauth('')} />}
+          {notice && <p className="sysline err" role="alert">{notice}</p>}
+        </div>
+      </Shell>
+    );
+  }
+
+  const { view } = session;
 
   /** 입력 하나를 보내고 받은 모습으로 바꾼다 */
   const send = async (input: Input) => {
@@ -155,6 +192,8 @@ export default function ChatApp({ botId }: { botId: string }) {
       // 보기 조회가 오가는 중이면 그것이 끝난 뒤 보낸다(같은 대화의 동시 입력은 409)
       const next = await queue.run(() => sendInput(session.id, input));
       show({ id: session.id, view: next });
+      // 이 브라우저 기록의 시각을 늦춘다 — browserUntil 이 없으면(끝난 대화 · 봇이 탭마다 새 대화로 바뀜) 기록을 지운다
+      if (browserSid.current === session.id && !touchBrowser(botId, session.id, next.browserUntil)) browserSid.current = null;
       // 새로 받은 오류는 다시 보여 준다(폼 · 단계 [다음]이면 전부, 인증이면 그 항목만)
       setEdited((prev) => editedAfter(input, prev));
       // 폼을 내거나 고르면 고객의 말이 한 줄 더 생긴다 — 그 시각도 남긴다
@@ -199,11 +238,20 @@ export default function ChatApp({ botId }: { botId: string }) {
     setMenuOpen(false);
     setAsk({ text: '지금까지의 대화를 지우고 처음으로 돌아갈까요?', ok: '처음으로', cancel: '대화 계속하기', run: () => void restart() });
   };
+  /** 이어 본 대화의 [새 대화 시작](CHT-36) — 고객이 한 말이 있으면 묻는다 */
+  const askFresh = () => {
+    if (!view.messages.some((m) => m.type === 'user')) { void restart(); return; }
+    setMenuOpen(false);
+    setAsk({ text: '지금까지의 대화를 지우고 새로 시작할까요?', ok: REAUTH_TEXT.fresh, cancel: '대화 계속하기', run: () => void restart() });
+  };
   const restart = async () => {
     if (busy || sending.current) return;
     sending.current = true;
     setBusy(true); setNotice(''); setAsk(null);
-    try { const started = await startSession(botId); keep(botId, started); show({ id: started.sessionId, view: started }); setStamps([]); setFailed(null); setDraft({ key: '', values: {}, codes: {}, base: {} }); setEdited({}); setMenuOpen(false); }
+    // 떠나는 대화의 이 브라우저 이어 보기를 끊는다 — 실패해도 새 대화는 연다(대화 자체는 기록 · 통계에 남는다)
+    const tab = browserSid.current === session.id ? loadResume(botId) : null;
+    if (tab?.sessionId === session.id) void dropBrowser(tab.sessionId, tab.resumeToken).catch(() => undefined);
+    try { const f = await fresh(botId); const started = f.view; browserSid.current = f.browser ? started.sessionId : null; setResumedLine(false); show({ id: started.sessionId, view: started }); setStamps([]); setFailed(null); setDraft({ key: '', values: {}, codes: {}, base: {} }); setEdited({}); setMenuOpen(false); }
     catch (e) { setNotice(e instanceof Error ? e.message : '잠시 연결이 원활하지 않아요.'); }
     sending.current = false;
     setBusy(false);
@@ -220,8 +268,6 @@ export default function ChatApp({ botId }: { botId: string }) {
   // 다른 폼이 오면 치던 값을 비우고, 같은 폼이면(문서로 답한 뒤 다시 내려온 경우 포함) 치던 값을 그대로 둔다 — 서버가 말로 바꾼 칸은 고객이 손대지 않았으면 서버 값으로
   const active: Draft = waitingForm && draft.key === formKey(waitingForm) ? mergeServer(draft, waitingForm.values) : { key: waitingForm ? formKey(waitingForm) : '', values: waitingForm ? { ...waitingForm.values } : {}, codes: {}, base: waitingForm ? { ...waitingForm.values } : {} };
 
-  // 색은 강조색 하나에서 자동 값을 만들고(accent.ts), 관리자가 바꾼 스킨 색 칸 · 둥글기는 그 위에 얹는다(v3 전과 같은 동작)
-  const vars = { ...skinVars(skin), '--fs': ({ sm: 14, md: 15, lg: 16.5 }[skin.fontSize] ?? 15) + 'px' } as React.CSSProperties;
   /** 고객이 아직 말하지 않은 첫 화면 */
   const screen = firstScreen(intro.use, view.messages);
   const home = !screen.talking;
@@ -275,6 +321,8 @@ export default function ChatApp({ botId }: { botId: string }) {
         )}
         {/* 처음 온 사람에게 무엇을 해 보면 되는지 — 고객이 처음 말하면 감춘다(v3 전과 같음) */}
         {screen.guide && <TryGuide menus={intro.use ? intro.menus : []} guide={intro.guide} docs={info.docs} busy={busy} say={say} />}
+        {/* 새 탭에서 이 브라우저 기록으로 이어 받았을 때 한 번(CHT-36) — 새로 고침 뒤에는 없다 */}
+        {resumedLine && <p className="sysline resumed" role="status">앞에서 나누던 대화를 이어서 보여 드려요. <button type="button" className="linkish" disabled={busy} onClick={askFresh}>{REAUTH_TEXT.fresh}</button></p>}
         {view.messages.map((m, at) => <Fragment key={m.index}>{draw(m)}{(view.closed ?? view.ended) && endAt === at + 1 && <EndLine handoff={!!view.handoff} mock={!!info.handoffMock} cancelled={handoffCancelled} onCancel={() => setHandoffCancelled(true)} />}</Fragment>)}
         {(view.closed ?? view.ended) && (endAt === null || endAt > view.messages.length) && <EndLine handoff={!!view.handoff} mock={!!info.handoffMock} cancelled={handoffCancelled} onCancel={() => setHandoffCancelled(true)} />}
         {/* 문서로 답할 때는 언어 모델이 답을 만드느라 몇 초 걸릴 수 있다 */}
