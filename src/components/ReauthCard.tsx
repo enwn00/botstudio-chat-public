@@ -22,6 +22,9 @@ export function ReauthCard({ sessionId, browserToken, need, onDone, onFresh, bus
   const [now, setNow] = useState(() => Date.now());
   const headRef = useRef<HTMLHeadingElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
+  /** 인증번호 칸으로 초점을 옮길 차례 — 칸은 받은 뒤에야 그려지므로 그린 다음(effect)에 옮긴다 */
+  const [focusCode, setFocusCode] = useState(0);
+  useEffect(() => { if (focusCode) codeRef.current?.focus(); }, [focusCode]);
   const win = useRef<{ w: Window; url: string; signaled: boolean } | null>(null);
   const kind = need.kind;
   const hint = step?.hint ?? need.hint;
@@ -42,10 +45,11 @@ export function ReauthCard({ sessionId, browserToken, need, onDone, onFresh, bus
     const o = reauthOutcome(res);
     setBusy(false);
     if (o.done) { win.current?.w.close(); win.current = null; onDone(o.done); return; }
-    if (o.error) { setError(o.error); if (input.type === 'check') { setCode(''); codeRef.current?.focus(); } return; }
+    if (o.error) { setError(o.error); if (input.type === 'check') { setCode(''); setFocusCode((n) => n + 1); } return; }
     if (o.step) {
       setStep(o.step);
-      if (input.type === 'send') { setCode(''); setTimeout(() => codeRef.current?.focus(), 0); }
+      // [인증번호 받기]는 보내는 동안 잠겨 초점을 잃는다 — 받은 뒤 인증번호 칸으로 옮긴다
+      if (input.type === 'send') { setCode(''); setFocusCode((n) => n + 1); }
       // 서버가 창 주소를 주면 먼저 연 빈 창을 그리로 옮긴다
       const url = idvWindowUrl(o.step.url);
       if (o.step.state === 'open' && url && win.current && win.current.url !== url && !win.current.w.closed) { win.current.url = url; win.current.w.location.replace(url); }

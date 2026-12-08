@@ -1,10 +1,11 @@
 // 대화 이어 보기(CH-1) — 열 때 고르는 차례(CHT-24), 이 브라우저 기록(CHT-38), 다시 인증 응답 다루기(CHT-37).
 // 저장소는 메모리로 바꿔 끼우고, 대화 API 는 가짜로 둔다(화면 · 서버 없이).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ApiError, type ReauthNeeded, type Resumed, type View } from '@/lib/api';
 import { keepStarted, loadBrowser, saveBrowser, touchBrowser } from '@/lib/browser';
-import { openSession, type OpenDeps } from '@/lib/open';
+import { hasCustomerTalk, openSession, type OpenDeps } from '@/lib/open';
 import { REAUTH_TEXT, reauthOutcome } from '@/lib/reauth';
 import { loadResume, saveResume } from '@/lib/resume';
 
@@ -41,7 +42,7 @@ test('① 탭 토큰이 있으면 그 대화 — 브라우저 기록이 있어�
 test('② 탭 토큰이 없고 기록이 살아 있으면 브라우저 토큰으로 — 새 탭 토큰을 이 탭에 두고 안내 줄', async () => {
   const tab = mem(), local = mem();
   saveBrowser('b1', { sessionId: 's1', browserToken: TOKEN, browserUntil: LATER }, local);
-  const { d, calls } = deps({ tab, local, resumeBrowser: async (id) => { calls.push('browser:' + id); return { ...view(id), resumeToken: 'n'.repeat(43), browserUntil: '2026-12-08T15:00:00.000Z' }; } });
+  const { d, calls } = deps({ tab, local, resumeBrowser: async (id) => { calls.push('browser:' + id); return { ...view(id, { messages: [{ index: 0, type: 'user', text: '주차 되나요?' }, { index: 1, type: 'bot', text: '네' }] }), resumeToken: 'n'.repeat(43), browserUntil: '2026-12-08T15:00:00.000Z' }; } });
   const o = await openSession('b1', d);
   assert.deepEqual(calls, ['browser:s1']);
   assert.ok(o.kind === 'view' && o.resumed && !o.lost && o.browser);
@@ -120,4 +121,24 @@ test('다시 인증 응답 — 통과 · 진행 · 틀림 · 다 틀림 · 못 �
   assert.deepEqual(reauthOutcome(new ApiError(410, '인증하지 못해 이어 볼 수 없어요.', 0)), { done: { ok: false, failed: true } });
   assert.deepEqual(reauthOutcome(new ApiError(404, '대화를 찾을 수 없어요.')), { done: { ok: false, failed: false } });
   assert.equal(REAUTH_TEXT.failed, '인증하지 못해 새 대화를 열었어요.');
+});
+
+test('고객 말이 하나도 없는 대화를 이어 받으면 안내 줄을 내지 않는다(QA 흠 2)', async () => {
+  const tab = mem(), local = mem();
+  saveBrowser('b1', { sessionId: 's1', browserToken: TOKEN, browserUntil: LATER }, local);
+  const { d } = deps({ tab, local });
+  const o = await openSession('b1', d);
+  assert.ok(o.kind === 'view' && !o.resumed && !o.lost && o.browser, '이어 받기는 했지만 안내 줄은 없다');
+  assert.deepEqual(loadResume('b1', tab), { sessionId: 's1', resumeToken: 'n'.repeat(43) }, '탭 토큰은 그대로 받는다');
+  assert.equal(hasCustomerTalk(view('s1')), false);
+  assert.equal(hasCustomerTalk(view('s1', { messages: [{ index: 0, type: 'user', text: '안녕' }] })), true);
+});
+
+test('다시 인증 카드 — 인증번호를 받은 뒤 · 틀린 뒤 인증번호 칸으로 초점(QA 흠 3)', () => {
+  const src = readFileSync(new URL('../src/components/ReauthCard.tsx', import.meta.url), 'utf8');
+  assert.match(src, /useEffect\(\(\) => \{ if \(focusCode\) codeRef\.current\?\.focus\(\); \}, \[focusCode\]\)/, '칸을 그린 다음에 옮긴다');
+  assert.match(src, /input\.type === 'send'\) \{ setCode\(''\); setFocusCode/);
+  assert.match(src, /input\.type === 'check'\) \{ setCode\(''\); setFocusCode/);
+  assert.doesNotMatch(src, /setTimeout\(\(\) => codeRef/, '그리기 전에 옮기려던 옛 방식은 없다');
+  assert.match(src, /ref=\{codeRef\}/);
 });

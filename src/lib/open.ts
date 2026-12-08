@@ -15,10 +15,13 @@ export interface OpenDeps {
   tab?: Store; local?: Store;
 }
 export type Opened =
-  /** lost: 이어 받지 못해 새 대화를 열었다(안내함). resumed: 새 탭에서 이 브라우저 기록으로 이어 받았다(안내 줄). browser: 이 대화가 브라우저 이어 보기 대상 */
+  /** lost: 이어 받지 못해 새 대화를 열었다(안내함). resumed: 새 탭에서 이 브라우저 기록으로 이어 받았고 고객 말이 있다(안내 줄). browser: 이 대화가 브라우저 이어 보기 대상 */
   | { kind: 'view'; view: View & { sessionId: string }; lost: boolean; resumed: boolean; browser: boolean }
   /** 인증한 대화 — 다시 인증 카드 */
   | { kind: 'reauth'; sessionId: string; browserToken: string; need: ReauthNeeded['reauth'] };
+
+/** 이어 받은 대화에 고객 말이 있는가 — 없으면(열기만 한 대화) 「이어서 보여 드려요」 안내 줄을 내지 않는다 */
+export const hasCustomerTalk = (v: Pick<View, 'messages'>): boolean => v.messages.some((m) => m.type === 'user');
 
 const is4xx = (e: unknown) => e instanceof ApiError && e.status >= 400 && e.status < 500;
 
@@ -57,7 +60,7 @@ export async function openSession(botId: string, deps: Partial<OpenDeps> = {}): 
           if (isReauth(r)) return { kind: 'reauth', sessionId: rec.sessionId, browserToken: rec.browserToken, need: r.reauth };
           if (r.resumeToken) saveResume(botId, { sessionId: rec.sessionId, resumeToken: r.resumeToken }, tabStore);
           const browser = touchBrowser(botId, rec.sessionId, r.browserUntil, d.local);
-          return { kind: 'view', view: { ...r, sessionId: rec.sessionId }, lost: false, resumed: true, browser };
+          return { kind: 'view', view: { ...r, sessionId: rec.sessionId }, lost: false, resumed: hasCustomerTalk(r), browser };
         } catch (e) { if (is4xx(e)) { gone = true; break; } }
       }
       saveBrowser(botId, null, d.local);
