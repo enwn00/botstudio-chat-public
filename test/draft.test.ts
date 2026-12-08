@@ -43,3 +43,18 @@ test('말로 보내기에 실을 폼 값 — 숨은 칸은 빼고, 주소는 딸
   assert.deepEqual(got, { kind: '개인', addr: '서울', addr_detail: '101호', addr_zip: '04524' });
   assert.deepEqual(formValuesOut(m, { kind: '법인', biz_no: '123' }), { kind: '법인', biz_no: '123' });
 });
+
+import { looksMasked } from '@/lib/draft';
+
+// F-4b — 말로 보내기가 거절되면 폼이 다시 붙고, 서버는 열린 폼 값도 가려서 돌려준다
+test('거절 → 다시 연 폼 → 친 원문 유지(가린 값 · 가린 고친 값으로 덮지 않음) → 동의 후 원문으로 다시 내기', () => {
+  const typed: Draft = { key: 'f', values: { name: '홍길동', phone: '01012341111', agree: '' }, codes: {}, base: { name: '', phone: '', agree: '' } };
+  const server = { name: '홍**', phone: '010-****-1111', agree: '' };
+  let d = mergeServer(typed, server);
+  d = applyAdjusted(d, server, ['phone']);
+  assert.deepEqual(d.values, typed.values);
+  d = { ...d, values: { ...d.values, agree: '예' } };
+  const fields = [{ key: 'name', type: 'text' }, { key: 'phone', type: 'text' }, { key: 'agree', type: 'consent' }];
+  assert.deepEqual(formValuesOut({ fields }, d.values), { name: '홍길동', phone: '01012341111', agree: '예' });
+  assert.deepEqual(['홍**', '010-****-1111', '홍길동', ''].map(looksMasked), [true, true, false, false]);
+});
