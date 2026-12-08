@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ApiError, type ReauthNeeded, type Resumed, type View } from '@/lib/api';
 import { keepStarted, loadBrowser, saveBrowser, touchBrowser } from '@/lib/browser';
-import { hasCustomerTalk, openSession, type OpenDeps } from '@/lib/open';
+import { hasCustomerTalk, openOnce, openSession, type OpenDeps } from '@/lib/open';
 import { REAUTH_TEXT, reauthOutcome } from '@/lib/reauth';
 import { loadResume, saveResume } from '@/lib/resume';
 
@@ -141,4 +141,37 @@ test('다시 인증 카드 — 인증번호를 받은 뒤 · 틀린 뒤 인증�
   assert.match(src, /input\.type === 'check'\) \{ setCode\(''\); setFocusCode/);
   assert.doesNotMatch(src, /setTimeout\(\(\) => codeRef/, '그리기 전에 옮기려던 옛 방식은 없다');
   assert.match(src, /ref=\{codeRef\}/);
+});
+
+test('열기가 겹치면 시작 요청은 한 번 — 화면이 쓰는 대화와 저장소의 대화가 같다(QA 흠 5)', async () => {
+  const tab = mem(), local = mem();
+  let n = 0;
+  const gates: (() => void)[] = [];
+  // 응답이 늦게 오는 시작 요청 — 부를 때마다 다른 대화 id
+  const startSession: OpenDeps['startSession'] = () => new Promise((ok) => {
+    const id = 'new' + ++n;
+    gates.push(() => ok({ ...view(id), resumeToken: 'r'.repeat(43), browserToken: TOKEN, browserUntil: LATER }));
+  });
+  const d = { tab, local, startCode: '', now: NOW, startSession };
+  // 개발 모드처럼 두 번 겹쳐 연다
+  const a = openOnce('b1', d), b = openOnce('b1', d);
+  assert.equal(a, b, '같은 요청을 함께 쓴다');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(n, 1, '시작 요청은 한 번');
+  gates.forEach((g) => g());
+  const [x, y] = await Promise.all([a, b]);
+  assert.ok(x.kind === 'view' && y.kind === 'view' && x.view.sessionId === 'new1' && y.view.sessionId === 'new1');
+  assert.equal(loadResume('b1', tab)?.sessionId, 'new1');
+  assert.equal(loadBrowser('b1', NOW, local)?.sessionId, 'new1');
+
+  // 끝난 뒤의 열기는 새로 보낸다(탭 토큰이 있으니 이어 받기)
+  const c = openOnce('b1', { ...d, resumeSession: async (id) => view(id) });
+  assert.notEqual(c, a);
+  assert.equal((await c).kind, 'view');
+  // 실패해도 비워져 다음 열기는 다시 보낸다
+  let fails = 0;
+  const fail = { tab: mem(), local: mem(), startCode: '', now: NOW, startSession: async () => { fails++; throw new ApiError(0, '끊김'); } };
+  await assert.rejects(openOnce('b9', fail));
+  await assert.rejects(openOnce('b9', fail));
+  assert.equal(fails, 2);
 });
