@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ApiError, fetchBot, resumeSession, sendInput, startSession, type BotInfo, type Input, type IntroGuide, type IntroMenu, type View, type ViewMessage } from '@/lib/api';
 import { BotFace, Icon } from './icons';
+import { faceMood } from '@/lib/mood';
 import { isBubbled, skinVars } from './rich/accent';
 import { ListView } from './rich/ListView';
 import { WebView } from './rich/WebView';
@@ -247,7 +248,7 @@ export default function ChatApp({ botId }: { botId: string }) {
     if (m.type === 'list') return <div key={m.index} className="row list"><ListView m={m} waiting={view.wait?.type === 'list' && view.wait.index === m.index} busy={busy} onPick={(index) => void send({ type: 'pick', index })} fontScale={FONT_SCALE[skin.fontSize] ?? 1} /></div>;
     return (
       <div key={m.index} className={'row bot' + (bubbled ? ' bubbled' : '')}>
-        <div className="b-id"><BotFace size={28} /><b>{botName}</b></div>
+        <div className="b-id"><BotFace size={28} mood={faceMood(m)} /><b>{botName}</b></div>
         <div className="bubble">{m.text}{(m.sources?.length || m.source) && <span className="src">참고 · {(m.sources?.length ? m.sources : [m.source]).join(' · ')}</span>}</div>
         {m.links && m.links.length > 0 && <div className="links">{m.links.filter((l) => /^https?:\/\//.test(l.url)).map((l) => <a key={l.url + l.label} className="lbtn" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}<Icon name="chevron" size={16} /></a>)}</div>}
         {m.replies && <div className={'replies' + (m.pastReplies || m.stale ? ' past' : '')}>{m.replies.map((r) => <button key={r} type="button" className="obtn" disabled={busy || m.pastReplies || m.stale} aria-disabled={m.pastReplies || m.stale || undefined} onClick={() => void send({ type: 'choice', label: r })}>{r}</button>)}</div>}
@@ -365,7 +366,7 @@ function Waiting() {
   const { text, detail } = waitingText(seconds);
   return (
     <div className="row bot" role="status" aria-live="polite">
-      <div className="b-id"><BotFace size={28} /></div>
+      <div className="b-id"><BotFace size={28} mood="wait" /></div>
       <div className="bubble waiting"><span className="dots" aria-hidden="true"><i /><i /><i /></span>{text}{detail && <small className="elapsed">{detail}</small>}</div>
     </div>
   );

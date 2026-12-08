@@ -31,7 +31,7 @@ import type { FormMessage } from '@/components/form/FormView';
 export type ViewMessage =
   | { index: number; type: 'user'; text: string }
   /** source 는 대표 근거, sources 는 답이 인용한 근거 전부(문서로 답했을 때) */
-  | { index: number; type: 'bot'; text: string; source?: string; sources?: string[]; replies?: string[]; /** 다시 불러온 대화의 지난 보기(서버 표시) */ stale?: boolean; suggest?: boolean; /** 화면이 붙임 — 버려진 · 지난 보기 단추(회색, 누를 수 없음) */ pastReplies?: boolean; links?: { label: string; url: string }[] }
+  | { index: number; type: 'bot'; text: string; source?: string; sources?: string[]; replies?: string[]; /** 다시 불러온 대화의 지난 보기(서버 표시) */ stale?: boolean; suggest?: boolean; /** 답하지 못한 말 — 봇 얼굴을 「못 찾음」 표정으로 */ miss?: boolean; /** 화면이 붙임 — 버려진 · 지난 보기 단추(회색, 누를 수 없음) */ pastReplies?: boolean; links?: { label: string; url: string }[] }
   | { index: number; type: 'notice'; text: string }
   /** 입력 폼 — 그리기는 components/form/FormView.tsx(관리자 화면과 같은 사본) */
   | FormMessage
