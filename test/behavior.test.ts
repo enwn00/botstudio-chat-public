@@ -34,7 +34,7 @@ test('8 · 9 · 10. 「대화하고 있어요」 줄 · 예시 문장 단추 · 
 });
 
 test('11. 봇 말풍선마다 이름, AI 배지 없음', () => {
-  assert.match(src, /<div className="b-id"><BotFace size=\{28\} \/><b>\{botName\}<\/b><\/div>/);
+  assert.match(src, /<div className="b-id"><BotFace size=\{28\} mood=\{faceMood\(m\)\} \/><b>\{botName\}<\/b><\/div>/);
   assert.doesNotMatch(src, /className="ai"/);
   assert.doesNotMatch(src, /botTurns/);
 });

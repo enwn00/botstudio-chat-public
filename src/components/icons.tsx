@@ -24,7 +24,14 @@ const PATHS: Record<string, React.ReactNode> = {
 
 export function Icon({ name, size = 18 }: { name: string; size?: number }) { return svg(size, PATHS[name] ?? PATHS.help); }
 
-/** 봇 얼굴(구슬) — 강조색 그러데이션에 눈 둘. 색은 chatskin.css 의 .orb 가 --acc 로 그린다 */
-export function BotFace({ size = 28, big = false }: { size?: number; big?: boolean }) {
-  return <span className={'orb' + (big ? ' big' : '')} style={{ '--s': size + 'px' } as React.CSSProperties} aria-hidden="true" />;
+/** 봇 얼굴(구슬) — 강조색 그러데이션에 눈 둘. 색은 chatskin.css 의 .orb 가 --acc 로 그린다.
+ *  mood: wait 답 기다림(눈이 살핌) · ok 문서 근거로 답함(오른쪽 위 ✓) · miss 답하지 못함(눈 내리깔고 갸웃 + ?) */
+export function BotFace({ size = 28, big = false, mood }: { size?: number; big?: boolean; mood?: FaceMood }) {
+  return (
+    <span className={'orb' + (big ? ' big' : '') + (mood ? ' m-' + mood : '')} style={{ '--s': size + 'px' } as React.CSSProperties} aria-hidden="true">
+      {mood === 'ok' && <span className="ck" />}
+      {mood === 'miss' && <span className="q">?</span>}
+    </span>
+  );
 }
+export type FaceMood = 'wait' | 'ok' | 'miss';
