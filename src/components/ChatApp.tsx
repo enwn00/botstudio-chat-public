@@ -6,7 +6,7 @@ import './rich/chatskin.css';
 import { ChartView } from './rich/ChartView';
 import { loadResume, saveResume } from '@/lib/resume';
 import { saveBrowser, touchBrowser } from '@/lib/browser';
-import { hasCustomerTalk, openSession, startFresh } from '@/lib/open';
+import { hasCustomerTalk, openOnce, startFresh } from '@/lib/open';
 import { REAUTH_TEXT, ReauthCard, type ReauthDone } from './ReauthCard';
 import { keepPastReplies } from '@/lib/pastReplies';
 import Link from 'next/link';
@@ -108,7 +108,8 @@ export default function ChatApp({ botId }: { botId: string }) {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([fetchBot(botId), openSession(botId)])
+    // 열기는 겹쳐도 요청 하나(openOnce) — 화면이 쓰는 대화와 저장소에 적힌 대화가 늘 같다
+    Promise.all([fetchBot(botId), openOnce(botId)])
       .then(([bot, opened]) => {
         if (!alive) return;
         setInfo(bot);

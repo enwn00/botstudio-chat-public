@@ -70,3 +70,18 @@ export async function openSession(botId: string, deps: Partial<OpenDeps> = {}): 
   const fresh = await startFresh(botId, d);
   return { kind: 'view', view: fresh.view, lost, resumed: false, browser: fresh.browser };
 }
+
+/**
+ * 화면이 부르는 열기 — 같은 봇을 여는 일이 겹치면 요청 하나를 함께 쓴다.
+ * 개발 모드는 화면을 열 때 effect 를 두 번 돌려(StrictMode) 열기가 두 번 겹친다. 따로 보내면 대화가 둘 생기고,
+ * 화면은 한쪽 대화를 쓰는데 저장소에는 늦게 온 다른 쪽 대화가 적힐 수 있다(새 탭이 엉뚱한 빈 대화를 이어 받음).
+ * 끝나면(성공 · 실패) 비워서 다음 열기는 새로 보낸다
+ */
+const opening = new Map<string, Promise<Opened>>();
+export function openOnce(botId: string, deps: Partial<OpenDeps> = {}): Promise<Opened> {
+  const going = opening.get(botId);
+  if (going) return going;
+  const p = openSession(botId, deps).finally(() => { if (opening.get(botId) === p) opening.delete(botId); });
+  opening.set(botId, p);
+  return p;
+}
