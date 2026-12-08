@@ -6,7 +6,7 @@ import './rich/chatskin.css';
 import { ChartView } from './rich/ChartView';
 import { loadResume, saveResume } from '@/lib/resume';
 import { saveBrowser, touchBrowser } from '@/lib/browser';
-import { openSession, startFresh } from '@/lib/open';
+import { hasCustomerTalk, openSession, startFresh } from '@/lib/open';
 import { REAUTH_TEXT, ReauthCard, type ReauthDone } from './ReauthCard';
 import { keepPastReplies } from '@/lib/pastReplies';
 import Link from 'next/link';
@@ -150,7 +150,7 @@ export default function ChatApp({ botId }: { botId: string }) {
   /** 이어 받은 대화를 그린다 — 새 탭이면 안내 줄 */
   const showResumed = (v: View & { sessionId: string }, browser: boolean) => {
     show({ id: v.sessionId, view: v }); setEndAt((v.closed ?? v.ended) ? v.messages.length : null);
-    browserSid.current = browser ? v.sessionId : null; setResumedLine(true);
+    browserSid.current = browser ? v.sessionId : null; setResumedLine(hasCustomerTalk(v));
   };
   /** 새 대화로 — 다시 인증 카드의 [새 대화 시작] · 다 틀림 · 못 엶 */
   const leaveReauth = async (text: string) => {
