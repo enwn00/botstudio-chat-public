@@ -1,4 +1,5 @@
 // 입력 폼 초안 — 고객이 치던 값(보내기 전)과 서버가 다시 보낸 값을 합친다.
+import { visibleOf } from './cond';
 
 /** 치던 값 · 그 초안을 시작할 때 서버가 준 값 */
 export interface Draft { key: string; values: Record<string, string>; codes: Record<string, string>; base: Record<string, string> }
@@ -21,4 +22,18 @@ export function applyAdjusted(draft: Draft, server: Record<string, string>, adju
   if (!keys.length) return draft;
   const fixed = Object.fromEntries(keys.map((k) => [k, server[k]]));
   return { ...draft, values: { ...draft.values, ...fixed }, base: { ...draft.base, ...fixed } };
+}
+
+/** 폼 칸이 가진 값 이름 — 주소는 상세 · 우편번호까지(FormView 의 keysOf 와 같다) */
+const keysOf = (f: { key: string; type: string }): string[] => (f.type === 'address' ? [f.key, `${f.key}_detail`, `${f.key}_zip`] : [f.key]);
+
+/**
+ * 채팅 입력으로 말할 때 함께 실을 폼 값(E-4b) — [확인]이 보내는 값과 같은 모양: 보이는 칸만, 친 값이 있는 것만.
+ * 엔진은 「말로 보내기」 폼을 보내기 말로 낼 때만 이 값을 쓰고 그 밖에는 버리므로, 폼이 열려 있으면 늘 싣는다
+ */
+export function formValuesOut(m: { fields: { key: string; type: string; visible?: unknown }[]; fixed?: Record<string, boolean> }, values: Record<string, string>): Record<string, string> {
+  const multi = m.fields.filter((f) => f.type === 'checkbox').map((f) => f.key);
+  const out: Record<string, string> = {};
+  m.fields.filter((f) => visibleOf(f as Parameters<typeof visibleOf>[0], values, {}, m.fixed, multi)).forEach((f) => keysOf(f).forEach((k) => { if (values[k] !== undefined) out[k] = values[k]; }));
+  return out;
 }

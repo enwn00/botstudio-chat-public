@@ -18,7 +18,7 @@ type FormMessage = Extract<ViewMessage, { type: 'form' }>;
 import { FormView } from './form/FormView';
 import { createQueue } from './form/remote';
 import { editedAfter } from '@/lib/edited';
-import { applyAdjusted, mergeServer, type Draft } from '@/lib/draft';
+import { applyAdjusted, formValuesOut, mergeServer, type Draft } from '@/lib/draft';
 import { firstScreen, guideLines, pickTryItems, waitingText } from '@/lib/firstrun';
 import { fitHint } from '@/lib/hint';
 /** 기다리는 입력 폼에 고객이 치고 있는 값. key 가 달라지면(다른 폼이 오면) 비운다 */
@@ -191,7 +191,8 @@ export default function ChatApp({ botId }: { botId: string }) {
     show({ id: base.id, view: next });
     return true;
   });
-  const say = (text: string) => { setMenuOpen(false); if (text.trim()) void send({ type: 'text', text }); };
+  // 폼이 열려 있으면 그 칸의 지금 값을 함께 싣는다 — 「말로 보내기」 폼을 「네 보내 주세요」로 낼 때 [확인]처럼 이 값으로 낸다(E-4b)
+  const say = (text: string) => { setMenuOpen(false); if (text.trim()) void send(waitingForm ? { type: 'text', text, values: formValuesOut(waitingForm, active.values) } : { type: 'text', text }); };
   /** [처음으로] — 고객이 한 말이 있으면 지우기 전에 묻는다 */
   const askRestart = () => {
     if (!view.messages.some((m) => m.type === 'user')) { void restart(); return; }
